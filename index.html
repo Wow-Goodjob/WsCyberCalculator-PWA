@@ -1,0 +1,2458 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="./192.png"><link rel="manifest" href="./manifest.webmanifest"><link rel="apple-touch-icon" href="./192.png"><meta name="theme-color" content="#101a21"><title>Clac · 斩杀计算器</title>
+<style>
+:root{color-scheme:dark;font:16px system-ui,sans-serif;color:#edf2f4;background:#10181e;--edge:#34434c;--mint:#a5f5c2}
+*{box-sizing:border-box}body{margin:0}main{max-width:1080px;margin:auto;padding:52px 22px}header{border-bottom:1px solid var(--edge);margin-bottom:24px;padding-bottom:16px}h1{font-size:clamp(32px,6vw,52px);margin:0;letter-spacing:-.06em}h2{font-size:19px;margin:0 0 16px}h3{margin:0 0 8px}p{line-height:1.55;color:#b3c2cb}a{color:var(--mint)}.grid{display:grid;grid-template-columns:1fr 1fr;gap:16px}.panel{background:#17232b;border:1px solid var(--edge);border-radius:14px;padding:20px;margin-bottom:16px}.fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(95px,1fr));gap:10px}label{display:flex;flex-direction:column;gap:5px;font-size:.86rem;color:#cad6dc}.check{display:flex;flex-direction:row;align-items:center}input,select,button,textarea{font:inherit;border-radius:7px;padding:8px 10px;border:1px solid var(--edge);background:#101a21;color:inherit}input[type=number],textarea{width:100%}input[type=checkbox]{accent-color:var(--mint)}button{cursor:pointer}button:hover{border-color:var(--mint)}button.primary{background:var(--mint);color:#122119;font-weight:700}button:disabled{opacity:.55;cursor:default}.line{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:8px 0}.line input[type=search]{flex:1;min-width:140px}.line select{max-width:100%}small{color:#b3c2cb}summary{cursor:pointer}details[open] summary{margin-bottom:16px}.score{margin-left:auto;color:var(--mint);font-weight:700;font-variant-numeric:tabular-nums}.rank{border-top:1px solid var(--edge);padding-top:10px;margin-top:10px}#status{color:#ffd1ae}#cards input[type=number]{width:65px}.muted{color:#b3c2cb}@media(max-width:720px){.grid{grid-template-columns:1fr}main{padding-top:25px}}
+#results details{padding:12px;background:#101a21;border-radius:8px;margin:12px 0;max-height:260px;overflow:auto}
+.rank:first-of-type .score{font-size:1.25rem}
+.panel,.grid>*{min-width:0;overflow-wrap:anywhere}input,textarea{max-width:100%;box-sizing:border-box}
+[hidden]{display:none!important}
+#state{grid-template-columns:repeat(2,minmax(0,1fr))}
+#state .clockFields{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;grid-column:1/-1}
+#attackTotal{font-weight:400;margin-left:8px}
+#cards>.line{padding:8px 0;border-top:1px solid var(--edge)}
+#eventState{max-width:360px}
+/* 搜卡浮层不占用面板内的布局空间。 */
+#picker{position:relative;margin-bottom:8px}
+#search{display:flex;align-items:center;gap:10px;padding:0 6px 0 14px;border:1px solid #42545f;border-radius:10px;background:#101a21;color:#9fb2be}
+#search:focus-within,#picker.open #search{border-color:#8dddb2;box-shadow:0 0 0 3px #a5f5c214}
+#search input{flex:1;min-width:0;padding:11px 0;border:none;outline:none;background:none;color:#edf2f4}
+#search input::placeholder{color:#91a4af}
+#search button{display:grid;place-items:center;width:34px;height:34px;padding:0;background:none;border:none}
+#search button:hover{background:#243540;color:var(--mint)}
+#picker.open #search button svg{transform:rotate(180deg)}
+#matches{position:absolute;z-index:20;inset:calc(100% + 6px) 0 auto;display:flex;flex-direction:column;max-height:min(364px,48vh);border:1px solid #415763;border-radius:12px;background:#192730;box-shadow:0 16px 36px #0007;overflow:hidden}
+#matches.above{inset:auto 0 calc(100% + 6px)}
+#matchHead{display:flex;align-items:center;justify-content:space-between;padding:8px 13px;min-height:35px;background:#1f303a;color:#acbec8;font-size:12px;border-bottom:1px solid var(--edge)}
+#matchList{overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#506572 transparent}
+.matchRow{display:flex;align-items:center;padding:0 7px;gap:2px;border-left:3px solid transparent}
+.matchRow+.matchRow{border-top:1px solid #2a3c47}
+.matchRow:hover,.matchRow.active,.matchRow:focus-within{background:#243943;border-left-color:var(--mint)}
+#matches button{background:none;border:0}
+#matches button:focus-visible{outline:2px solid var(--mint);outline-offset:-2px}
+#matches .secondary{flex:none;color:#a5e6c2;font-size:12px;padding:6px}
+#matchHead .secondary{padding:0}
+#matches .secondary:hover{color:white;text-decoration:underline}
+.pickCard{display:flex;align-items:center;flex:1;min-width:0;gap:10px;text-align:left;padding:9px 4px}
+.cardBadge{flex:none;font-size:12px;line-height:22px;text-align:center;min-width:35px;border-radius:5px;background:#24463e;color:#a5f5c2}
+.cardBadge.cx{background:#41365a;color:#d9c4ff}
+.cardBadge.event{background:#263f5b;color:#aaceff}
+.matchText{display:grid;min-width:0;gap:3px}
+.matchText>*{min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.matchText strong{font-size:14px;font-weight:600}
+.matchText small{font-size:12px;font-variant-numeric:tabular-nums}
+.matchText .effectTag{color:var(--mint);white-space:normal;line-height:1.4;overflow-wrap:anywhere}
+.branchChoice{flex:1 0 100%;min-width:0;max-width:100%;padding:9px 12px;background:#132029;border-left:2px solid var(--mint);border-radius:4px}
+.branchChoice select{width:100%}
+.branchChoice small{line-height:1.5}
+.modeRow{width:100%;display:flex;align-items:center;gap:8px;flex-direction:row;line-height:1.5}
+.modeRow select{flex:none;color:var(--mint);max-width:100%}
+.decision{margin:10px 0 16px;padding:14px;border:1px solid #416759;border-radius:10px;background:#132a29}
+.decision strong{color:var(--mint)}.comparison{display:flex;align-items:baseline;justify-content:space-between;gap:12px;padding:6px 0;font-size:.92rem}.comparison span:last-child{font-variant-numeric:tabular-nums;white-space:nowrap}.comparison.best{color:var(--mint);font-weight:600}
+.decision small{display:block;line-height:1.6;margin-top:6px}
+.matchText mark{color:var(--mint);background:none}
+.matchStat{margin-left:auto;flex:none;font-size:12px;color:#b9cad4}
+.matchStat.pending{color:#f3cb94}
+@media(max-width:540px){.pickCard{gap:6px}.matchRow{padding:0 4px}.cardBadge{min-width:30px}#matches .secondary{padding:5px 3px}.matchStat{font-size:11px}}
+.selection{flex:1 0 100%;min-width:0;border-left:2px solid #54767c;padding:6px 12px;background:#132029;border-radius:4px}
+.selection summary{font-size:.88rem;color:var(--mint);line-height:1.6}
+.selection .line{align-items:end}
+.selection small{display:block;line-height:1.6}
+.liveStage{border:1px solid #527e73;background:#102129;border-radius:12px;padding:16px;margin:12px 0}
+.liveStage .phase{color:var(--mint);font-size:.85rem;letter-spacing:.04em}
+.liveStage h3{margin:8px 0;font-size:1.08rem}
+.liveStage .line{justify-content:space-between}
+.liveStage .choices{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(200px,100%),1fr));gap:8px;margin-top:12px}
+.liveStage button{display:flex;flex-direction:column;align-items:flex-start;gap:5px;padding:12px;text-align:left}
+.liveStage button.primary small{color:#25463d}
+.liveStage button.unknown{border-style:dashed}
+.liveStage .choices small{font-size:.82rem}
+.phaseLog{margin-top:12px;line-height:1.65}
+.phaseLog li{overflow-wrap:anywhere}
+.laneRow{border-top:1px solid var(--edge);padding:10px 0}
+.laneRow .fields{grid-template-columns:repeat(2,minmax(0,1fr));margin-top:8px}
+.laneRow .line input{flex:1;min-width:100px}
+.handRegister{margin-top:14px;border-top:1px solid var(--edge);padding:12px 0 2px}
+.handRegister summary{cursor:pointer;font-weight:600}
+.handRegister summary small{font-weight:400;margin-left:.6rem}
+.handRegister textarea{display:block;width:100%;margin:5px 0 8px;resize:vertical}
+.handRegister select{min-width:0;max-width:100%;flex:1}
+.handRegister[open] summary{margin-bottom:9px}
+.refs{border:1px solid var(--edge);padding:12px 14px;margin:12px 0;border-radius:10px}
+.refs strong{flex:1}
+.refs .line{margin-top:0}
+.refs .linkEntry{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:8px 0;border-top:1px solid var(--edge)}
+.refs .linkEntry span{flex:1;min-width:130px;overflow-wrap:anywhere}
+.refs small{display:block;margin-top:5px}
+.refs .unlinked{color:#ffc979}
+</style>
+<main>
+<header><h1>Clac</h1><small>v0.29.0 · 本地卡库</small><p>黑白双翼斩杀计算器</p></header><div class="line"><small id="offlineState">正在加载离线卡库…</small>
+<button id="backupPwa">导出备份</button><button id="restorePwa">恢复备份</button>
+<input hidden type="file" id="filePwa" accept=".json"></div>
+<small>卡组和效果仅保存在此浏览器。清理数据或换机前请导出备份。模型服务仅电脑版可用。</small>
+
+<details class="panel" id="settings" hidden><summary>模型设置 · <span id="modelState">读取中</span></summary>
+<form id="modelForm" autocomplete="off">
+<div class="fields" style="grid-template-columns:repeat(auto-fit,minmax(195px,1fr))">
+<label>服务<select id="provider"><option>DeepSeek</option><option>OpenAI</option><option>自定义兼容接口</option></select></label>
+<label>Base URL<input id="base" type="url" required value="https://api.deepseek.com"></label>
+<label>模型名<input id="model" required value="deepseek-flash"></label>
+<label>API Key<input id="secret" type="password" autocomplete="off" required></label>
+</div>
+<label class="check"><input id="rememberKey" type="checkbox" checked>用当前 Windows 账户加密保存 API Key，重启后自动启用</label>
+<p>取消勾选再启用会删除本机保存的密钥。选中待配置卡后自动发送卡号、卡名、魂值与效果原文，可能产生 API 费用。请核对服务地址。</p>
+<button class="primary">启用自动解析</button> <button type="button" id="testModel">测试连接</button> <button type="button" id="forget">清除密钥</button>
+<span role="status" id="modelMessage"></span></form></details>
+<div class="grid">
+<section class="panel">
+<h2>对手战局</h2>
+<div class="fields" id="state">
+<div class="clockFields"><label>等级<input name="level" type="number" value="3" min="0" max="3"></label>
+<label>时计<input name="clock" type="number" value="2" min="0" max="6"></label>
+<label>时计 CX<input name="clockCx" type="number" value="0" min="0" max="6"></label></div>
+<label>牌库张数<input name="deck" type="number" value="15" min="1" max="50"></label>
+<label>牌库 CX<input name="cx" type="number" value="3" min="0" max="8"></label>
+<label>控室张数<input name="room" type="number" value="14" min="0" max="50"></label>
+<label>控室 CX<input name="roomCx" type="number" value="3" min="0" max="8"></label>
+<label>库存张数<input name="stock" id="stock" type="number" min="0" max="50" value="0"></label>
+<label>库存 CX<input name="stockCx" id="stockCx" type="number" min="0" max="8" value="0"></label>
+</div>
+<div class="line"><label class="check"><input id="useOpponentFront" type="checkbox">启用对手前列战斗判定</label></div>
+<details class="handRegister"><summary>对手公开用手牌 <small id="opponentHandCount"></small></summary>
+<label>已知候选牌<textarea id="opponentHandCards" rows="3" placeholder="每行一张卡号，或手填 角色卡|2|1|卡名|特征"></textarea></label>
+<label class="check"><input type="checkbox" id="opponentHandComplete">已登记全部对手手牌</label>
+<small>只登记已知的候选牌。对手选牌按最不利结果推荐，已知实际公开牌时可只登记该牌。随机或全部公开需完整手牌。</small></details>
+<div id="opponentFront" hidden></div>
+<small id="opponentNote" hidden>从我方视角记录左右位置。填写当前等级、战斗力及倒置状态。空位自动直接攻击，侧攻扣除对面等级对应魂值。实战反击等变化可在战斗判定时修正。</small>
+</section>
+<section class="panel">
+<h2>攻击角色与事件卡<small id="attackTotal">0 次攻击</small></h2>
+<div id="picker">
+<form id="search" autocomplete="off">
+<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="M15 15L21 21"/></svg>
+<input type="search" role="combobox" aria-autocomplete="list" aria-haspopup="grid" aria-controls="matchList" aria-expanded="false" placeholder="搜索卡名、卡号、别名或 CX" aria-label="卡牌搜索">
+<button type="button" id="toggleMatches" aria-label="展开或收起候选卡" aria-controls="matches" aria-expanded="false"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>
+</form>
+<div id="matches" hidden><div id="matchHead"><span role="status" id="matchCount"></span><button id="versions" class="secondary" type="button" hidden>查其他卡号</button></div><div id="matchList" role="grid" aria-label="候选卡牌"></div></div>
+</div>
+<small>支持拼音和简写卡号，↑ ↓ 选择，回车确认。</small>
+<div id="cardView"></div>
+<div id="cards"></div>
+<div id="memoryFields" hidden>
+  <label>我方思出区已有指定卡合计<input id="memory" type="number" min="0" max="50" value="0"></label>
+  <small>只计「一人前の郵便屋になるために」和「“私の罪滅ぼし”小詠」。填本轮开始时的数量，发动时自动计入送入思出区的小詠。</small>
+</div>
+<small>单人联动会自动检查前列。请在己方战局登记后列搭档和高潮卡。未登记的条件默认满足，费用需自行确认。</small>
+<div class="line"><button id="calculate" class="primary">计算推荐</button></div>
+</section>
+</div>
+<section class="panel" id="ownBoard">
+<h2>己方战局</h2>
+<label class="check"><input id="useOwnBattle" type="checkbox">启用己方战局条件判断</label>
+<div id="ownBattleFields" hidden>
+<div class="fields">
+<label>等级<input id="ownLevel" type="number" min="0" max="3" placeholder="未知"></label>
+<label>时计<input id="ownClock" type="number" min="0" max="6" placeholder="未知"></label>
+<label>手牌张数<input id="ownHand" type="number" min="0" max="50" placeholder="未知"></label>
+<label>库存张数<input id="ownStock" type="number" min="0" max="50" placeholder="未知"></label>
+<label>高潮区卡号或卡名<input id="ownCx" list="ownCardNames" placeholder="未知；填无表示没有"></label>
+</div>
+<datalist id="ownCardNames"></datalist>
+<small id="cxResolved" role="status"></small>
+<details id="zoneIds"><summary>登记前后列角色、思出区与其他区域</summary>
+<small>已加入方案的前列角色和高潮区自动计算。这里只填其余角色或区域，每行一个卡号，相同卡可重复。只登记部分时，未登记的条件仍按未知处理。</small>
+<div class="line"><label>其他前列（从左至右，空行留空）<textarea id="extraFront" rows="3" placeholder="每行一个卡号或完整卡名"></textarea></label>
+<label>后列角色（每行一张）<textarea id="backRoles" rows="2" placeholder="每行一个完整卡号"></textarea></label>
+<label>手牌或思出区等<textarea id="namedZones" rows="3" placeholder="思出区|卡号|2"></textarea>
+<small>按不同卡名或 LINK 计数时，每行填写 思出区|卡号|张数，并勾选思出区完整登记。空区勾选后按 0 计算。</small></label></div>
+<label class="check"><input id="knownFront" type="checkbox">其余前列已完整登记</label>
+<div id="zoneChecks" class="line"></div>
+<small>手牌已在公开候选中登记时，无需在这里重复填写。攻击角色自动计入前列，其余前列填在上方。后列同名多张请重复填，不要在其他区域重复登记。勾选「舞台登记完整」后，人数不足的特征条件会自动禁用；未登记的位置按未知处理，仍可能推荐该效果。</small>
+</details>
+</div>
+<details class="handRegister"><summary>己方公开用手牌 <small id="selfHandCount"></small></summary>
+<label>候选卡号或手填牌<textarea id="selfHandCards" rows="3" placeholder="每行一张卡号，也可从已导入卡组添加"></textarea></label>
+<div class="line"><select id="handFromDeck" aria-label="从卡组添加手牌"></select><button type="button" id="addHandCard">加入候选</button></div>
+<label class="check"><input type="checkbox" id="selfHandComplete">已登记全部己方手牌</label>
+<small>每行一张，同卡多张可重复。手填格式：角色卡|2|1|角色名|音乐,冒险（卡种、等级、魂、卡名、特征）。CX 可填 CX|0|0|卡名。公开后保留在手中，不自动调整牌库。随机和全部公开需完整手牌。</small></details>
+
+</section>
+<section class="panel">
+<h2>斩杀事件</h2>
+<p>按实际发动顺序添加。默认先结算下列事件，再推荐上方攻击卡。请勿重复录入同一次攻击。</p>
+<div class="fields" id="eventState">
+<label>计算范围<select id="scope"><option value="both">事件后接选卡</option><option value="only">仅计算事件</option></select></label>
+</div>
+<div id="levelFields" hidden><p>射血烧 · 对手 50 张卡组中各等级张数（另计 8 张 CX）。按未知非潮等级随机分布计算。</p>
+<div class="fields" id="levels"></div></div>
+<div id="eventRows"></div>
+<div class="line"><select id="kind" aria-label="选择事件"></select><button id="appendEvent">添加事件</button><button id="copyAttacks">将选卡按当前顺序加入事件</button><button id="clearEvents">清空事件</button><button class="primary" id="runEvents">计算序列</button></div>
+<small id="eventHint"></small>
+<p>条件只看上一包可取消伤害。各行自上而下结算，次数为 0 时跳过。洗费、摇匀前请填写库存。修改事件将重置实战记录。</p>
+</section>
+<section class="panel">
+<h2>顺序推荐</h2>
+<div id="status" role="status"></div><div id="results" aria-live="polite"><p>请先选择攻击卡或添加事件，再点击计算推荐。</p></div>
+</section>
+<details class="panel" id="entry"><summary>卡库管理和效果确认</summary>
+<form id="catalog">
+<strong id="catalogType">角色卡</strong>
+<div class="fields">
+<label>卡号<input name="code" required maxlength="60"></label>
+<label>卡名<input name="name" required maxlength="160"></label>
+<label>别名<input name="aliases" maxlength="240"></label>
+<label>基础魂值<input name="soul" type="number" required min="0" max="6" value="2"></label>
+<label>卡片等级<input name="level" type="number" min="0" max="99"></label>
+<label>角色特征<input name="traits" placeholder="多个特征用顿号分隔"></label>
+<label>基础战斗力<input name="power" type="number" min="0" max="1000000"></label>
+</div>
+<p><a href="https://www.uclimax.top/" target="_blank" rel="noopener noreferrer">去 UClimax 查询</a></p>
+<label>触发图标<input name="icons" maxlength="100" placeholder="例如 魂、扉"></label>
+<label>来源链接<input name="source" type="url" maxlength="500"></label>
+<label>效果原文<textarea rows="5" name="effect" maxlength="3000"></textarea></label>
+<div class="line"><button type="button" id="parseEffect">重新解析</button><button type="button" id="discardDraft" hidden>放弃修改，恢复原配置</button><button type="button" id="openSettings">模型设置</button></div>
+<h3>结构化效果</h3><small id="eventHelp" hidden>使用时结算一次，不生成普通攻击或触发。可选效果默认自动推荐，可在斩杀事件中指定。</small><small id="roleHelp">按时机执行，同一时机按列表顺序。可选效果默认自动推荐，请核对费用和联动条件。普通攻击自动插入。追加伤害选择「伤害（不判定）」，攻击时在触发前结算，攻击后在普通伤害后结算。</small>
+<p><small>二选一、三选一共用选择时机和前提。每项可单独设置执行时机、执行条件和可选支付。攻击时选定的延迟效果会锁定到此次攻击结束。多段追加共用一次发动时，设为同一个「共同发动组」。相同点数可直接设置次数。</small></p>
+<section id="nameRefs" class="refs" hidden>
+<div class="line"><strong>卡名与卡号</strong><button id="checkRefs" type="button">核对卡号</button></div>
+<div id="refList"></div>
+<small>保存时自动写入卡号，同名卡的重印和不同稀有度都能满足条件。点击卡号可复制，未找到时可在对应条件中填写卡号。</small>
+</section>
+<div id="draftRows"></div>
+<details id="mainEditor"><summary id="mainLabel">登场、搭乘与成为指示物时</summary>
+<small>每项填 timing 和 options。登场从手牌登记，搭乘填 target。成为指示物时以 listener 区分自身与宿主。每行独立处理，按数组顺序结算。</small>
+<textarea id="mainProgram" rows="8" aria-label="主阶段动作 JSON" style="width:100%;font-family:monospace" spellcheck="false">[]</textarea>
+<small>排序示例：{"timing":"登场","options":{"order":[{"op":"lookOwnTop","limit":3,"destinations":["top"]},{"op":"orderOwnTop"}]}}</small>
+</details>
+<details id="programEditor"><summary>查看或编辑通用动作组合</summary>
+<small>每项代表一次发动，actions 按顺序执行。先校验并应用，再核对卡片并保存。重新读取会放弃下方文本修改。</small>
+<small>公开来源：side 填 self（己方）或 opponent（对手），zone 填 hand（手牌）、deckTop（牌顶）或 deckBottom（牌底）。公开后仍在原区域。手牌可选 choose、random，全部公开用 count: "all"。</small>
+<textarea id="abilityJson" rows="14" spellcheck="false" style="font-family:monospace;min-height:16rem" aria-label="动作配置 JSON"></textarea>
+<div class="line"><button type="button" id="loadAbilities">重新读取当前效果</button><button type="button" id="sampleHandReveal">追加手牌公开示例</button><button type="button" id="sampleAbility">追加条件烧示例</button><button type="button" id="applyAbilities">校验并应用</button></div>
+<div class="line"><label>区域模板<select id="regionKind"></select></label>
+<button type="button" id="addRegion">追加区域效果</button></div>
+<small>快捷效果会展开成独立步骤。bind 是选中组，rest 是剩余组。选出的牌只能移动一次，查看后须处理完所有牌。排序按从上到下记录。</small>
+<p id="abilityMessage" role="status"></p></details>
+<div class="line"><button type="button" id="newEffect">添加效果</button>
+<button type="button" id="addBefore">＋ 攻击时追加</button>
+<button type="button" id="addAfter">＋ 攻击后追加</button></div>
+<p id="detectedEffect"></p><p role="status" id="draftInfo"></p>
+<p><label class="check"><input name="configured" type="checkbox">已核对卡片类型及效果配置</label></p>
+<button class="primary" id="saveCard">按卡号保存</button>
+<button type="button" id="acceptDraft" class="primary" hidden>确认草稿并保存</button>
+<button type="button" id="confirmBasic" hidden>确认卡号且无追加伤害，直接加入</button>
+<div id="saveStatus" role="status"></div>
+</form>
+</details>
+<section class="panel" id="deckPanel">
+<h2>我方卡组与触发判定</h2>
+<div class="line"><label>已保存卡组<select id="deckPicker"><option value="">未使用卡组</option></select></label><button id="renameDeck" disabled>重命名</button><button id="deleteDeck" disabled>删除卡组</button></div>
+<div class="line"><label>新卡组名称<input id="deckName" maxlength="120" placeholder="留空使用文件名"></label><label>导入卡组 TXT（每行一个卡号，可重复）<input id="deckFile" type="file" accept=".txt,text/plain"></label></div>
+<small>导入会保存为新卡组。切换卡组会恢复整副张数并重置结算记录。</small>
+<p id="deckMessage" role="status"></p><div id="deckSummary"></div>
+<div id="triggerPanel">
+<label>计算模式<select id="triggerMode"><option value="fixed">固定魂值 · 不模拟触发</option><option value="random">随机触发 · 不放回抽取</option><option value="known">已知牌顶 · 用完后随机</option></select></label>
+<div id="triggerFields" hidden>
+<p>导入卡组后按各触发图标的张数比例随机计算。也可手动填写触发张数。攻击卡的魂值请填触发前数值。</p>
+<div class="fields">
+<label>无魂张数<input id="t0" type="number" min="0" max="50" value="10"></label>
+<label>单魂张数<input id="t1" type="number" min="0" max="50" value="7"></label>
+<label>双魂张数<input id="t2" type="number" min="0" max="50" value="3"></label>
+</div>
+<div id="knownFields" hidden><label>已知牌顶（从顶开始，数量不超过剩余牌库）<input id="known" value="1" placeholder="例如 1,0,2"></label><label>已知牌顶卡号（可选，优先使用）<input id="knownCodes" placeholder="卡号之间用逗号分隔"></label></div>
+<p id="triggerPreview"></p>
+<small>按卡组明细计算公开条件时，公开与随后触发使用同一张牌。已知牌顶可录入实际卡号或魂数。暂不模拟我方刷新和其他图标效果。修改初始设置会清空结算记录。</small>
+</div></div>
+</section>
+</main>
+<script type="module">
+const el = id => document.getElementById(id);
+const make = (tag, text, className) => {
+  const node = document.createElement(tag);
+  if (text !== undefined) node.textContent = text;
+  if (className) node.className = className;
+  return node;
+};
+const laneNames=['左路','中路','右路'];
+const ownZones=['手牌','控室','库存','时计','等级区','思出区','前列','其他舞台','高潮区','舞台'];
+const selected = [];
+let history = [];
+let activeSolve;
+function cancelSolve(){
+  activeSolve?.abort();
+  activeSolve=undefined;
+}
+function chance(row){
+  if(row.upper==null||row.upper===row.probability)return pct(row.probability);
+  const low=Math.floor(row.probability*1000000)/10000;
+  const high=Math.ceil(row.upper*1000000)/10000;
+  return low+'% – '+high+'%';
+}
+const pct = n => {
+  if(n>0&&n<=0.000000005)return '<0.000001%';
+  if(n<1&&n>=0.999999995)return '>99.999999%';
+  const nearLimit=n>0&&n<0.00005||n<1&&n>0.99995;
+  return new Intl.NumberFormat('zh-CN',{style:'percent',maximumFractionDigits:nearLimit?6:2}).format(n);
+};
+import {api} from './client.js'
+function button(label, action) {
+  const b = make('button', label);
+  b.type = 'button';
+  b.onclick = action;
+  return b;
+}
+const opponentInputs=laneNames.map((name,i)=>{
+  const row=make('div',undefined,'laneRow');
+  const head=make('div',undefined,'line'),status=make('select'),query=make('input'),results=make('select');
+  for(const [v,label] of [['empty','空位'],['present','有角色'],['reverse','已倒置']])status.add(new Option(label,v));
+  status.setAttribute('aria-label',name+' 对手角色状态');
+  head.append(make('strong',name),status);
+  const search=make('div',undefined,'line');
+  Object.assign(query,{placeholder:'对手卡名 / 卡号',type:'search'});
+  query.setAttribute('aria-label',name+' 对手卡名或卡号');
+  results.hidden=true;results.style.width='100%';
+  const level=make('input'),power=make('input'),fields=make('div',undefined,'fields');
+  Object.assign(level,{type:'number',min:0,max:99,value:0});
+  Object.assign(power,{type:'number',min:0,max:1000000,placeholder:'未知'});
+  level.setAttribute('aria-label',name+' 对手等级');power.setAttribute('aria-label',name+' 对手战斗力');
+  for(const [label,input] of [['当前等级',level],['当前战斗力',power]]){
+    const l=make('label',label);l.append(input);fields.append(l);
+  }
+  const shield=make('input'),shieldText=make('span'),shieldLabel=make('label',undefined,'check');
+  shield.type='checkbox';shield.setAttribute('aria-label',name+' 对手战斗中封烧');
+  shieldLabel.append(shield,shieldText);
+  const greatPerformance=make('input'),greatText=make('span'),greatLabel=make('label',undefined,'check');
+  greatPerformance.type='checkbox';greatPerformance.setAttribute('aria-label',name+' 对手大活跃');
+  greatLabel.append(greatPerformance,greatText);
+  let greatSource;
+  const showGreat=()=>{greatText.textContent='大活跃 · '+(greatSource==='gained'?'确认当前已获得能力，':'')+'未倒置时强制正面攻击中路';};
+  showGreat();
+  greatPerformance.onchange=()=>reset();
+  let shieldConfig;
+  const showShield=()=>{shieldText.textContent='战斗中封烧'+(shieldConfig?.condition?' · '+shieldConfig.condition:'')+
+    (shieldConfig?.powerBonus?' · 战斗力 +'+shieldConfig.powerBonus:' · 角色【自】伤害无效');};
+  const adjustPower=bonus=>{if(power.value!==''&&bonus)power.value=Math.max(0,power.valueAsNumber+bonus);};
+  showShield();
+  shield.onchange=()=>{
+    adjustPower((shield.checked?1:-1)*(shieldConfig?.powerBonus??0));
+    reset();
+  };
+  const update=()=>{
+    search.hidden=fields.hidden=shieldLabel.hidden=status.value==='empty';results.hidden=true;
+    greatLabel.hidden=i!==1||status.value==='empty';
+    renderCards();reset();
+  };
+  status.onchange=update;
+  query.oninput=()=>{
+    if(shield.checked)adjustPower(-(shieldConfig?.powerBonus??0));
+    shieldConfig=undefined;shield.checked=false;greatSource=undefined;greatPerformance.checked=false;
+    showShield();showGreat();renderCards();reset();
+  };
+  for(const input of [level,power])input.oninput=()=>{renderCards();reset();};
+  let choices=[];
+  const chooseResult=index=>{
+    const c=choices[index];if(!c)return;
+    query.value=c.name;level.value=c.level??0;power.value=c.power??'';
+    shieldConfig=c.battleShield;shield.checked=!!shieldConfig;
+    if(shield.checked)adjustPower(shieldConfig.powerBonus);
+    greatSource=c.greatPerformanceSource;greatPerformance.checked=i===1&&!!greatSource;
+    showShield();showGreat();status.value='present';update();
+  };
+  search.append(query,button('查卡',async()=>{
+    try{
+      const q=query.value.trim();if(!q)return;
+      choices=await api('/api/opponents?q='+encodeURIComponent(q));
+      if(!choices.length){results.replaceChildren(new Option('未找到，请手动录入',''));results.hidden=false;return;}
+      if(choices.length===1){chooseResult(0);return;}
+      results.replaceChildren(new Option('请选择角色',''),...choices.map((c,j)=>new Option(c.name+' · '+c.code+' · '+(c.power??'?')+' 力',j)));
+      results.hidden=false;
+    }catch(err){results.replaceChildren(new Option(err.message,''));results.hidden=false;}
+  }));
+  results.onchange=()=>{if(results.value!=='')chooseResult(Number(results.value));};
+  search.hidden=fields.hidden=shieldLabel.hidden=greatLabel.hidden=true;
+  row.append(head,search,results,fields,shieldLabel,greatLabel);el('opponentFront').append(row);
+  return {status,query,level,power,shield,greatPerformance};
+});
+const opponentEnabled=()=>el('useOpponentFront').checked;
+function opponentState(){
+  return opponentEnabled()?opponentInputs.map(r=>r.status.value==='empty'?null:{
+    name:r.query.value.trim(),level:r.level.valueAsNumber,power:r.power.value===''?null:r.power.valueAsNumber,reversed:r.status.value==='reverse',
+    battleAutoDamageImmune:r.shield.checked,greatPerformance:r.greatPerformance.checked}):undefined;
+}
+el('useOpponentFront').onchange=()=>{
+  el('opponentFront').hidden=el('opponentNote').hidden=!opponentEnabled();
+  renderCards();reset();
+};
+const actions=[];
+const hints={
+ '动作组合':'可在通用动作组合中编辑公开、筛选、计数、分支及多段伤害。',
+ '洗费':'旧库存进入控室，从牌库顶补回等量库存。',
+ '摇匀':'旧库存洗入牌库，再补回等量库存。',
+ '排潮反洗':'只能留 X 张潮（CX）在控室，潮不足时有几张留几张，其余牌全部洗回。X 为 0 时全部洗回。',
+ '反洗':'从控室选牌洗回牌库。默认优先洗回非潮。',
+ '摩卡':'查看对手牌顶，选牌送控室，其余排回牌顶。默认优先送潮。',
+ '假摩卡':'查看对手牌顶，选牌送控室，其余放回洗牌。默认优先送潮。',
+ '做顶':'从控室选牌放到对手牌顶。默认优先选非潮。',
+ '射血':'牌顶一张直接进入时计，不可取消。',
+ '射血烧':'射血后烧该牌等级 + 1，CX 按 0 级。',
+ '扒底烧':'底 X 张进控室，含 N 张潮则烧一包 N 点。',
+ '高级扒底烧':'底 X 张进控室，含 N 张潮则独立烧 N 次 1 点。',
+ '毛球':'扒底 5 张，至少 1 张潮就烧 1 点。',
+ '思出扒底烧':'小詠进入思出区后，按两种指定卡的合计数扒底。有潮就烧一次，数值为伤害点数。',
+ '伤害（判定）':'攻击 X 点，使用上方我方触发模式。',
+ '伤害（不判定）':'效果伤害 X 点，不触发，仍可被 CX 取消。',
+ '竖置':'角色竖置后加入可攻击队列。按选择时机、执行条件、支付费用和每回合次数限制结算。',
+ '公开等级烧':'公开我方牌顶，按等级 + X 烧一次（CX 为 0 级），牌放回原处后正常触发。',
+ '公开潮数烧':'公开指定张数的己方牌顶，统计其中 CX 张数，放回并洗切牌库，再按每张 CX 独立结算一次指定点数的伤害。'
+};
+const specialKinds=['竖置','公开等级烧','公开潮数烧'];
+const isStandbyStand=a=>a.kind==='竖置'&&a.timing==='待机登场';
+for(const name of Object.keys(hints).filter(k=>k!=='动作组合'&&!specialKinds.includes(k)))el('kind').add(new Option(name,name));
+el('kind').onchange=()=>el('eventHint').textContent=hints[el('kind').value];
+el('kind').onchange();
+for(let i=0;i<4;i++){
+  const label=make('label',i+' 级'),n=make('input');
+  Object.assign(n,{type:'number',min:0,max:42,placeholder:'张数'});
+  label.append(n);el('levels').append(label);
+}
+// Rebuild on-play options from the stored source, including pre-v0.7 cards.
+let draftRows=[],originalCard;
+const editingEvent=()=>originalCard?.type==='事件卡';
+const timings=['登场','高潮放置时','攻击阶段开始','攻击时','攻击后'];
+const getEffects=c=>JSON.parse(c.events||'[]');
+const stagedOnly=a=>a.timing==='高潮放置时'||a.sources||!!a.actions||a.executeAt||a.gate||a.payment||specialKinds.includes(a.kind);
+const executionText=a=>[a.sources?'本回合从'+a.sources.join('或')+'登场':'',a.entry?.from?a.entry.from+' → 前列':'',a.executeAt?'攻击结束时':'',a.checkText||(a.gate==='此卡伤害取消'?'此卡伤害取消（含授予的烧）':a.gate),a.standbyName,a.payment,a.limitPerTurn?'每回合最多 '+a.limitPerTurn+' 次':''].filter(Boolean).join(' · ');
+function filterText(f){
+  return [f.type,f.minLevel!=null?'等级 ≥ '+f.minLevel:'',f.maxLevel!=null?'等级 ≤ '+f.maxLevel:'',
+    f.names?.map(n=>'「'+n+'」').join(' 或 '),f.traits?.map(t=>'《'+t+'》').join(' 或 '),
+    f.not?'排除（'+filterText(f.not)+'）':'',f.any?'（'+f.any.map(filterText).join(' 或 ')+'）':'',
+    f.all?.map(filterText).join(' 且 ')].filter(Boolean).join(' 且 ');
+}
+function actionText(list){
+  const value=v=>{
+    if(typeof v==='number')return v;
+    if(v.ref)return v.ref+' 中'+(v.filter?filterText(v.filter):'全部牌')+'的'+({count:'张数',sumLevel:'等级合计',maxLevel:'最高等级',sumSoul:'基础魂合计'})[v.stat];
+    if(v.args)return v.op==='min'||v.op==='max'?(v.op==='min'?'较小值':'较大值')+'（'+v.args.map(value).join('，')+'）':
+      '（'+v.args.map(value).join({add:' + ',sub:' − ',mul:' × '}[v.op])+'）';
+    if(v.not)return '不满足（'+value(v.not)+'）';
+    if(v.any||v.all)return '（'+(v.any||v.all).map(value).join(v.any?' 或 ':' 且 ')+'）';
+    return value(v.left)+' '+v.cmp+' '+value(v.right);
+  };
+  return list.map(a=>{
+    switch(a.op){
+      case 'damage':return '烧 '+value(a.points)+(a.times?' × '+value(a.times):'');
+      case 'reveal':{
+        const owner=a.side==='opponent'?'对手':'我方';
+        const action=a.zone!=='hand'||a.count==='all'?'公开':a.mode==='random'?'随机公开':(a.chooser??a.side)==='opponent'?'对手选择公开':'我方选择公开';
+        const source=owner+({deckTop:'牌顶',deckBottom:'牌底',hand:'手牌'}[a.zone]||'牌顶');
+        return action+' · '+source+' '+(a.count==='all'?'全部':value(a.count)+' 张')+(a.filter?' · 限'+filterText(a.filter):'')+'（'+a.bind+'）';
+      }
+      case 'shuffle':return '洗切'+(a.side==='self'?'己方':'对手')+'牌库';
+      case 'if':return '若 '+value(a.test)+' 则 '+actionText(a.then)+(a.else?' 否则 '+actionText(a.else):'');
+      case 'repeat':return '重复 '+value(a.times)+' 次（'+actionText(a.actions)+'）';
+      case 'countMarkers':return '统计本角色下指示物'+(a.distinct?'不同卡名数':'张数')+'（'+a.bind+'）';
+      case 'countZone':return '统计'+a.zone+(a.link?'【LINK】'+a.link:'')+(a.distinct?'不同卡名数':'张数')+'（'+a.bind+'）';
+      case 'snapshot':return '记录'+a.zone+'张数（'+a.bind+'）';
+      case 'look':return a.viewer+'看'+a.from+' '+a.mode+' '+a.count+' 张（'+a.bind+'）';
+      case 'select':return a.chooser+'从 '+(a.from.ref||a.from)+' '+a.mode+'选 '+value(a.count)+' 张（'+a.target+'），选中 '+a.bind+'，剩余 '+a.rest;
+      case 'order':return a.chooser+'排列 '+a.ref;
+      case 'move':if(a.from.ref)return a.from.ref+' → '+a.to;
+        if(a.count==='all')return a.from+'全部进入'+a.to;
+        return a.from+' '+value(a.count)+' 张进入'+a.to;
+      case 'zone':return a.operation+' '+a.count;
+      case 'remember':return '送思出并计数';
+      default:return a.op;
+    }
+  }).join(' → ');
+}
+const effectAmount=a=>a.actions?' · '+actionText(a.actions):a.kind==='公开潮数烧'?' '+a.revealCount+' 张 · 每潮烧 '+a.x+' 点 · 洗切':
+  (['洗费','摇匀','射血','射血烧','毛球','竖置'].includes(a.kind)?'':' '+a.x)+(a.repeat>1?' × '+a.repeat:'');
+const shortEffect=a=>(executionText(a)?executionText(a)+' · ':'')+(a.kind==='伤害（不判定）'?'烧':a.kind)+effectAmount(a);
+const choiceName=options=>options.length===3?'三选一':'二选一';
+function groupedEffects(rows){
+  return rows.flatMap((a,i)=>{
+    const key=a.activation?'activation':'choice';
+    if(!a[key])return [[i]];
+    if(rows.findIndex(r=>r[key]===a[key])!==i)return [];
+    return [rows.flatMap((r,j)=>r[key]===a[key]?[j]:[])];
+  });
+}
+function summarize(rows,detail=false){
+  return groupedEffects(rows).map(indices=>{
+    const a=rows[indices[0]];
+    if(a.activation)return (detail?a.timing+' · ':'')+indices.map(i=>shortEffect(rows[i])).join(' → ')+'（共同发动）';
+    if(!a.choice)return detail?describeEffect(a):shortEffect(a);
+    const options=indices.map(i=>shortEffect(rows[i])).join(' / ')+'（'+choiceName(indices)+'）';
+    return detail?a.timing+' · '+options+(a.condition?' · '+a.condition:''):options;
+  }).join(' → ');
+}
+function modeMenu(title,value,onchange,canAuto=true){
+  const box=make('label',undefined,'modeRow'),menu=make('select');
+  menu.setAttribute('aria-label',title+' 发动状态');
+  if(canAuto)menu.add(new Option('自动推荐','auto'));
+  menu.add(new Option('强制发动','on'));menu.add(new Option('禁止发动','off'));
+  menu.value=value;menu.onchange=()=>onchange(menu.value);
+  box.append(menu,make('span',title));return box;
+}
+function optionMenu(rows,indices,current,change,title){
+  const first=rows[indices[0]],box=make('label',undefined,'branchChoice');
+  box.append(make('strong',first.timing+' · '+choiceName(indices)+(first.when==='始终'?'':' · 上一包'+first.when)));
+  if(first.condition)box.append(make('small',first.condition));
+  const select=make('select');
+  select.setAttribute('aria-label',title+' '+choiceName(indices));
+  select.add(new Option('自动推荐 · '+indices.map(i=>shortEffect(rows[i])).join(' / '),'auto'));
+  if(first.optional||first.condition)select.add(new Option('禁止发动',''));
+  for(const i of indices)select.add(new Option('强制发动 · '+shortEffect(rows[i])+(selectable(rows[i].kind)?' · '+selectionText(rows[i],false):''),i));
+  select.value=current==null?'':String(current);
+  select.onchange=()=>change(select.value==='auto'?'auto':select.value===''?undefined:Number(select.value));
+  box.append(select);return box;
+}
+const peekKind=k=>k==='摩卡'||k==='假摩卡';
+const selectable=k=>peekKind(k)||k==='做顶'||k==='反洗';
+function registeredMarkers(card){
+  return (card.markerLines||'').split(/\r?\n/).map(s=>s.trim()).filter(Boolean).map((s,i)=>({
+    op:s.startsWith('+')?'ride':/^[!！]/.test(s)?'attachMarker':'registerMarker',
+    code:s.replace(/^[+!！]~?\s*/,''),granted:/^[+!！]/.test(s),faceUp:!/^[!！]~/.test(s),
+    rideChoice:card.ridePicks?.[i],...(card.rideInputs?.[i]??{})
+  }));
+}
+function markerEditor(card,row,effects,index){
+  const details=make('details'),title=make('summary'),input=make('textarea'),out=make('small');
+  details.style.width='100%';
+  const enters=(!card.entrySelection||card.entrySelection==='手牌')&&card.main?.some(a=>a.timing==='登场')&&!card.waiting&&!card.fromWaiting;
+  if(!enters&&card.mainAnswers)for(const key of Object.keys(card.mainAnswers))if(key.startsWith('entry:'))delete card.mainAnswers[key];
+  details.open=!!enters||!!card.markerLines||effects.some(a=>a.actions?.some(n=>n.op==='countMarkers'));
+  input.rows=3;input.value=card.markerLines||'';input.placeholder='每行一个指示物卡号，可重复';
+  input.setAttribute('aria-label',attackName(index)+' 下的指示物');
+  const rides=make('div');
+  const usage=make('select');
+  for(const [key,title] of [['auto','自动推荐支付'],['on','确认支付'],['off','不支付']])usage.add(new Option(title,key));
+  usage.value=card.markerPayment??'auto';
+  usage.setAttribute('aria-label',attackName(index)+' 指示物追加费用');
+  if(enters)details.append(make('small','仅从手牌登场时选择本次要发动的能力。留场角色或已结算选第一项。'));
+  if(card.main?.some(a=>a.timing==='成为指示物时'&&a.listener==='宿主'))details.open=true;
+  usage.onchange=()=>{card.markerPayment=usage.value;reset();};
+  let revision=0,timer;
+  async function preview(){
+    const markers=registeredMarkers(card),id=++revision;
+    title.textContent=(enters?'登场与主阶段 · ':'')+'指示物 · '+markers.length+' 张';
+    out.textContent='';
+    usage.hidden=true;rides.replaceChildren();
+    clearTimeout(timer);
+    if(enters)title.textContent='手牌登场 · 看顶与其他动作 / 指示物 '+markers.length+' 张';
+    if(!enters&&!markers.length&&!effects.some(r=>r.actions?.some(a=>a.op==='countMarkers'))){out.textContent='未登记 · 按 0 张计算';return;}
+    timer=setTimeout(async()=>{
+      try{
+        const result=await api('/api/markers',{code:card.code,name:card.name,markers,answers:card.mainAnswers});
+        if(id!==revision)return;
+        const n=new Set(result.names).size;
+        const parts=markers.length?[result.names.join('、'),'不同卡名 '+n+' 种']:[];
+        for(const effect of effects){
+          const count=effect.actions?.find(a=>a.op==='countMarkers');
+          if(!count)continue;
+          const x=count.distinct?n:markers.length;
+          const limit=effect.actions.find(a=>a.op==='select'&&a.count?.op==='add'&&a.count.args[0].ref===count.bind);
+          if(limit&&typeof limit.count.args[1]==='number')parts.push('至多洗回 '+(x+limit.count.args[1])+' 张');
+        }
+        if(result.power)parts.push('本回合战斗力 +'+result.power);
+        for(const peek of result.peeks??[])parts.push(peek.code+' · 攻击阶段开始 · 「'+peek.cx+'」联动 · 假摩卡看顶至多 '+peek.event[0].x+' 张，送控室后洗切');
+        for(const note of result.manual??[])rides.append(make('small',note));
+        for(const ride of result.rides){
+          const label=make('label',(ride.index<0?'手牌登场':'第 '+(ride.index+1)+' 张 · '+ride.timing+(ride.listener?'（'+ride.listener+'）':''))+' · '+ride.name);
+          const main=ride.timing!=='搭乘';
+          if(ride.index<0)label.title='本回合从手牌登场时选择结算分支，留场角色保持未登场。';
+          if(ride.index<0&&(card.waiting||card.fromWaiting))continue;
+          const config=()=>((card.mainAnswers??={})[ride.slot]??={});
+          const menu=make('select');
+          menu.add(new Option(ride.index<0?'不是本次手牌登场 / 已结算':'已结算 · 不重复执行','done'));
+          for(const [key,steps] of Object.entries(ride.options)){
+            const heading=steps.map(a=>({
+              lookOwnTop:'看己方顶 '+a.limit+' 张',orderOwnTop:'自由排序',washStock:'对手洗费',
+              recoverRole:'回收至多 '+a.limit+' 张',damage:'烧 '+a.points+' × '+(a.times??1),power:'战斗力 +'+a.amount
+            })[a.op]).join(' → ');
+            menu.add(new Option((ride.index<0?'本次登场 · ':'')+heading,key));
+          }
+          menu.value=ride.choice;
+          menu.setAttribute('aria-label',label.textContent);
+          menu.onchange=()=>{
+            if(main)(card.mainAnswers??={})[ride.slot]={rideChoice:menu.value};
+            else{
+              (card.ridePicks??={})[ride.index]=menu.value;
+              if(card.rideInputs)delete card.rideInputs[ride.index];
+            }
+            reset();preview();
+          };
+          label.append(menu);rides.append(label);
+          const saveRide=(key,v)=>{
+            if(main){config()[key]=v;reset();return;}
+            const options=(card.rideInputs??={});
+            (options[ride.index]??={})[key]=v;
+            reset();
+          };
+          for(const step of ride.choice==='done'?[]:ride.options[ride.choice]){
+            if(!['lookOwnTop','recoverRole'].includes(step.op))continue;
+            const look=step.op==='lookOwnTop';
+            const caption=look?(step.limit>1?'看至多 '+step.limit+' 张 · 填排好后的顺序，从顶开始':'看到的牌顶 1 张'):
+              '从控室选至多 '+step.limit+' 张'+(step.trait?'《'+step.trait+'》':'')+'角色 · 填卡号';
+            const line=make('label',caption),editor=make('input');
+            const key=look?'top':'returnCodes';
+            editor.value=ride[key];
+            editor.setAttribute('aria-label',ride.timing+' '+(ride.index+1)+' · '+caption);
+            editor.placeholder=look?'卡号或触发魂，如 2,0,1':'卡号用逗号分隔，不回收留空';
+            editor.oninput=()=>saveRide(key,editor.value);
+            line.append(editor);
+            if(step.destinations.length>1){
+              const dest=make('select'),field=look?'destination':'returnTo';
+              const names={top:'留在牌顶',bottom:'放到牌底',room:'送控室',hand:'回手',stock:'进库存'};
+              for(const d of step.destinations)dest.add(new Option(names[d],d));
+              dest.value=ride[field];dest.onchange=()=>saveRide(field,dest.value);
+              line.append(dest);
+            }
+            rides.append(line);
+          }
+        }
+        if(result.rides.length){
+          const times=result.rides.filter(r=>r.choice!=='done'&&r.options[r.choice].some(s=>s.op==='washStock')).length;
+          rides.append(make('small',(times?'对手洗费 '+times+' 次，输入洗费前的库存与库存 CX。':'')+
+            '登场先于搭乘。新贴付依次检查来源和宿主。启用触发后可填卡号或触发魂 0、1、2，按排好的顺序从顶开始。留空沿用已知信息。'));
+        }
+        usage.hidden=!result.events.length;
+        for(const a of result.events)parts.push(a.condition+' · '+a.timing+' · '+describeEffect(a));
+        out.textContent=parts.join(' ｜ ');
+      }catch(e){if(id===revision)out.textContent=e.message;}
+    },180);
+  }
+  input.oninput=()=>{
+    const old=registeredMarkers(card);
+    for(const k of Object.keys(card.mainAnswers??{}))if(!k.startsWith('entry:'))delete card.mainAnswers[k];
+    card.markerLines=input.value.replace(/^([ \t]*)＋/gm,'$1+');
+    registeredMarkers(card).forEach((m,i)=>{
+      if(old[i]?.code!==m.code||old[i]?.granted!==m.granted){
+        if(card.ridePicks)delete card.ridePicks[i];
+        if(card.rideInputs)delete card.rideInputs[i];
+      }
+    });
+    if(card.ridePicks)for(const k of Object.keys(card.ridePicks))if(Number(k)>=registeredMarkers(card).length)delete card.ridePicks[k];
+    if(card.rideInputs)for(const k of Object.keys(card.rideInputs))if(Number(k)>=registeredMarkers(card).length)delete card.rideInputs[k];
+    preview();reset();
+  };
+  details.prepend(title);details.append(make('small','按放置顺序登记。已有指示物只填卡号。+卡号 执行搭乘或本回合贴付，!卡号 本次新放置，含贴付时的假摩卡。效果已结算请只填卡号，!~卡号 背面新放置。裸卡号只登记现状。当前战斗力填加成前的数值。'),input,out,rides);
+  details.append(usage);
+  if(enters){
+    details.append(button('登场已结算',()=>{
+      for(const k of Object.keys(card.mainAnswers??{}))if(k.startsWith('entry:'))delete card.mainAnswers[k];
+      reset();preview();
+    }));
+  }
+  if(registeredMarkers(card).some(m=>m.granted)){
+    details.append(button('转为已有指示物，结束本回合加成',()=>{
+      card.markerLines=registeredMarkers(card).map(m=>m.code).join('\n');card.ridePicks={};card.rideInputs={};card.mainAnswers={};
+      reset();renderCards();
+    }));
+  }
+  row.append(details);preview();
+}
+function initialCard(card){
+  const rows=getEffects(card);
+  const auto=groupedEffects(rows).map(ids=>ids[0]).filter(i=>rows[i].optional||rows[i].choice);
+  const enabled=rows.flatMap((r,i)=>!r.optional&&!r.choice&&r.condition&&(['公开等级烧','公开潮数烧'].includes(r.kind)||r.requirements?.length)?[i]:[]);
+  return {...card,attack:card.soul,enabled,auto,strategies:{},odds:{},legacyMode:'auto',waiting:false,
+    lane:undefined,combatPower:card.power??'',attackMode:'自动',
+    fromWaiting:rows.some(r=>isStandbyStand(r)&&r.noSoulGain)};
+}
+const strategies=['留潮在控室','让潮回牌库'];
+function selectionOf(a){
+  if(!selectable(a.kind)||!a.x)return;
+  return a.selection??{chooser:'我方',mode:'至多',target:'任意',strategy:strategies[0],
+    ...(peekKind(a.kind)?{count:a.x,lookMode:'至多'}:{})};
+}
+function activeEffects(c){
+  const rows=getEffects(c);
+  return rows.flatMap((a,i)=>{
+    const primary=a.activation?rows.findIndex(r=>r.activation===a.activation):i;
+    if((a.choice||a.optional||a.condition)&&!c.enabled?.includes(primary))return [];
+    if(c.strategies?.[i]&&selectable(a.kind))a.selection={...selectionOf(a),strategy:c.strategies[i]};
+    return [a];
+  });
+}
+function selectionText(a,policy=true){
+  const s=selectionOf(a);
+  if(!s)return '';
+  const look=peekKind(a.kind)?s.lookMode+'看 '+a.x+' 张，':'';
+  return look+s.chooser+s.mode+'选 '+(s.count??a.x)+' 张（'+s.target+'）'+(policy?' · '+s.strategy:'');
+}
+function changeAmount(a,x){
+  if(peekKind(a.kind)&&a.selection)a.selection.count=a.selection.count===a.x?x:Math.min(a.selection.count,x);
+  a.x=x;
+  if(!x)delete a.selection;
+}
+function selectionEditor(row,a,changed){
+  if(!selectable(a.kind)||!a.x)return;
+  const s=a.selection=selectionOf(a);
+  const box=make('details',undefined,'selection'),summary=make('summary'),fields=make('div',undefined,'line'),note=make('small');
+  const refresh=()=>{
+    summary.textContent='选牌规则 · '+selectionText(a);
+    const prefer=(s.strategy===strategies[0])===peekKind(a.kind)?'潮':'非潮';
+    note.textContent=(peekKind(a.kind)?'默认看满。':'')+'优先选'+prefer+'。'+(s.mode==='必须'?'不足时用其他符合卡面限制的牌补足。':'可少选或不选，不用另一类牌补足。')+
+      (a.kind==='摩卡'||a.kind==='做顶'?(s.strategy===strategies[0]?'非潮排在潮前。':'潮排在非潮前。'):'')+
+      (s.chooser==='对手'?'对手的操作按所选策略估算。':'');
+  };
+  function field(key,title,options){
+    const label=make('label',title),menu=make('select');
+    menu.setAttribute('aria-label',title);
+    for(const v of options)menu.add(new Option(v,v));
+    menu.value=s[key];
+    menu.onchange=()=>{
+      s[key]=key==='count'?Number(menu.value):menu.value;
+      if(key==='chooser')strategy.value=s.strategy=strategies[Number(s.chooser==='对手')];
+      refresh();changed();
+    };
+    label.append(menu);fields.append(label);return menu;
+  }
+  field('chooser','选牌方',['我方','对手']);
+  if(peekKind(a.kind)){
+    field('lookMode','查看限制',['至多','必须']);
+    field('count','送控室张数',Array.from({length:a.x},(_,j)=>j+1));
+  }
+  field('mode','选牌限制',['至多','必须']);
+  field('target','允许卡种',['任意','仅潮','仅非潮']);
+  const strategy=field('strategy','计算策略',strategies);
+  refresh();box.append(summary,fields,note);row.append(box);
+}
+const describeEffect=a=>a.timing+' · '+(a.when==='始终'?'':a.when+'时 ')+(executionText(a)?executionText(a)+' · ':'')+a.kind+effectAmount(a)+
+  (selectable(a.kind)?' · '+selectionText(a,false):'');
+function updateLevels(){
+  const effects=[...actions.flatMap(a=>a.variants||[a]),...selected.flatMap(getEffects)];
+  el('levelFields').hidden=!effects.some(a=>a.kind==='射血烧'||a.actions&&JSON.stringify(a.actions).includes('时计'));
+  el('memoryFields').hidden=!effects.some(a=>a.kind==='思出扒底烧'||a.actions&&JSON.stringify(a.actions).includes('remember'));
+}
+el('memory').oninput=()=>reset();
+let programDirty=false,loadSerial=0;
+function setMain(rows){
+  el('mainProgram').value=JSON.stringify(rows??[],null,2);
+  el('mainLabel').textContent='登场、搭乘与成为指示物时 · '+(rows?.length??0)+' 项';
+  el('mainEditor').open=!!rows?.length;
+}
+el('mainProgram').oninput=()=>{revision++;el('saveStatus').textContent='主阶段动作已修改，保存时核对格式。';};
+function setProgram(rows){
+  loadSerial++;
+  programDirty=false;
+  el('abilityJson').value=JSON.stringify(rows,null,2);
+  el('abilityMessage').textContent='';
+}
+async function loadProgram(){
+  const at=revision,serial=++loadSerial;
+  try{
+    const data=await api('/api/abilities',{type:editingEvent()?'事件卡':'角色卡',events:draftRows});
+    if(at===revision&&serial===loadSerial)setProgram(data.abilities);
+  }catch(e){el('abilityMessage').textContent=e.message;}
+}
+el('programEditor').ontoggle=()=>{if(el('programEditor').open&&!programDirty)loadProgram();};
+el('loadAbilities').onclick=loadProgram;
+el('abilityJson').oninput=()=>{
+  loadSerial++;
+  programDirty=true;
+  markChanged();
+  el('abilityMessage').textContent='待校验。应用后将替换上面的效果列表。';
+};
+for(const k of ['洗费','摇匀','排潮反洗','反洗','做顶','摩卡','假摩卡','看顶 4 张，送 1 张，其余排底'])el('regionKind').add(new Option(k,k));
+el('addRegion').onclick=async()=>{
+  const at=revision;
+  loadSerial++;
+  try{
+    const list=JSON.parse(el('abilityJson').value||'[]');
+    if(!Array.isArray(list))throw Error('请先核对动作数组。');
+    const custom=el('regionKind').selectedIndex===7;
+    const data=await api('/api/abilities',{template:custom?'摩卡':el('regionKind').value,count:custom?4:2});
+    if(at!==revision)return;
+    if(custom){
+      const [view,pick]=data.actions;
+      view.mode=pick.mode='必须';pick.count=1;
+      data.actions.at(-1).to='对手牌底';
+    }
+    list.push({timing:editingEvent()?'使用时':'攻击时',when:'始终',optional:false,condition:'',actions:data.actions});
+    el('abilityJson').value=JSON.stringify(list,null,2);
+    el('abilityJson').oninput();
+    el('abilityMessage').textContent='已追加草稿，请按原文修改时机、张数、选牌和放回位置。';
+  }catch(e){el('abilityMessage').textContent=e.message;}
+};
+el('sampleHandReveal').onclick=()=>{
+  try{
+    const list=JSON.parse(el('abilityJson').value||'[]');
+    list.push({timing:editingEvent()?'使用时':'攻击时',when:'始终',optional:false,condition:'',actions:[
+      {op:'reveal',side:'self',zone:'hand',mode:'choose',count:1,filter:{type:'角色卡'},bind:'shown'},
+      {op:'damage',points:{ref:'shown',stat:'sumLevel'}}]});
+    el('abilityJson').value=JSON.stringify(list,null,2);
+    el('abilityJson').oninput();
+    el('abilityMessage').textContent='已加入手牌示例。请在战局登记候选牌。公开结果 shown 可在后续动作中引用。';
+  }catch(e){el('abilityMessage').textContent=e.message;}
+};
+el('sampleAbility').onclick=()=>{
+  try{
+    const list=JSON.parse(el('abilityJson').value||'[]');
+    list.push({timing:editingEvent()?'使用时':'攻击时',when:'始终',optional:false,condition:'',actions:[
+      {op:'reveal',side:'self',zone:'deckTop',count:3,bind:'r'},{op:'shuffle',side:'self'},
+      {op:'if',test:{left:{ref:'r',stat:'count',filter:{type:'角色卡',minLevel:2}},cmp:'>=',right:2},
+        then:[{op:'damage',points:2,times:2}]}]});
+    el('abilityJson').value=JSON.stringify(list,null,2);
+    el('abilityJson').oninput();
+  }catch(e){el('abilityMessage').textContent=e.message;}
+};
+el('applyAbilities').onclick=async()=>{
+  const at=revision;
+  loadSerial++;
+  try{
+    const events=JSON.parse(el('abilityJson').value);
+    if(!Array.isArray(events)||events.some(r=>!Array.isArray(r?.actions)))throw Error('每个效果都须包含 actions 数组。');
+    const data=await api('/api/abilities',{type:editingEvent()?'事件卡':'角色卡',events});
+    if(at!==revision)return;
+    draftRows=data.events;
+    setProgram(data.abilities);
+    markChanged(false);drawDraft();
+    el('abilityMessage').textContent='已应用 '+events.length+' 个效果，请核对后保存。';
+  }catch(e){el('abilityMessage').textContent=e.message;}
+};
+function markChanged(refreshProgram=true){
+  scheduleRefs();
+  revision++;
+  if(refreshProgram&&!programDirty&&el('programEditor').open)loadProgram();
+  el('acceptDraft').hidden=true;
+  el('parseEffect').disabled=false;
+  catalog.elements.configured.checked=false;
+  info.textContent='请核对修改后的事件，再勾选确认保存。';
+}
+function configureStandTiming(a,timing){
+  for(const k of ['gate','standbyName','noSoulGain','lookOwnTop','limitPerTurn','executeAt'])delete a[k];
+  Object.assign(a,{timing,x:1,repeat:1,when:'始终',optional:true,payment:a.payment||'支付费用'});
+  if(timing==='待机登场')Object.assign(a,{standbyName:'',noSoulGain:false,lookOwnTop:false});
+  else Object.assign(a,{gate:'正面倒置',limitPerTurn:1});
+}
+function executionEditor(row,a){
+  if(a.kind==='竖置'){
+    const standby=isStandbyStand(a);
+    const panel=make('div',undefined,'fields');
+    const fields=standby?[['standbyName','指定 CX 卡号或完整卡名'],['payment','支付费用说明']]:[['payment','支付费用说明']];
+    if(!standby)panel.append(make('small','执行条件 · 正面角色倒置'));
+    for(const [key,title] of fields){
+      const label=make('label',title),input=make('input');
+      input.dataset.field=key;input.value=a[key]||'';
+      input.oninput=()=>{a[key]=input.value;markChanged();};
+      label.append(input);panel.append(label);
+    }
+    const limitLabel=make('label',standby?'每回合次数上限（不限则留空）':'每回合次数上限');
+    const limit=make('input');Object.assign(limit,{type:'number',min:1,max:10,step:1,value:a.limitPerTurn??''});
+    limit.dataset.field='limitPerTurn';
+    limit.oninput=()=>{if(limit.value==='')delete a.limitPerTurn;else a.limitPerTurn=limit.valueAsNumber;markChanged();};
+    limitLabel.append(limit);panel.append(limitLabel);
+    if(standby)for(const [key,title] of [['noSoulGain','控室登场回合不增加魂值'],['lookOwnTop','控室登场时查看牌顶，选择顶或底']]){
+      const label=make('label',undefined,'check'),input=make('input');
+      Object.assign(input,{type:'checkbox',checked:!!a[key]});
+      input.dataset.field=key;input.onchange=()=>{a[key]=input.checked;markChanged();};
+      label.append(input,title);panel.append(label);
+    }
+    row.append(panel);return;
+  }
+  if(a.kind==='公开等级烧')return;
+  if(a.kind==='公开潮数烧'){
+    const parameters=make('div',undefined,'fields');
+    for(const [key,title] of [['revealCount','公开张数'],['limitPerTurn','每回合次数上限（不限则留空）']]){
+      const label=make('label',title),input=make('input');
+      Object.assign(input,{type:'number',min:1,max:10,step:1,value:a[key]??''});
+      input.dataset.field=key;
+      input.oninput=()=>{if(input.value==='')delete a[key];else a[key]=input.valueAsNumber;markChanged();};
+      label.append(input);parameters.append(label);
+    }
+    parameters.append(make('small','公开后放回并洗切己方牌库。'));
+    row.append(parameters);
+  }
+  if(!['攻击时','攻击后'].includes(a.timing))return;
+  const panel=make('details');
+  panel.style.width='100%';
+  panel.open=!!stagedOnly(a);
+  panel.append(make('summary','执行时机与条件'+(stagedOnly(a)?' · '+executionText(a):' · 立即执行')));
+  const fields=make('div',undefined,'fields');
+  fields.style.gridTemplateColumns='repeat(auto-fit,minmax(160px,1fr))';
+  function select(key,title,items,change){
+    const label=make('label',title),menu=make('select');
+    menu.dataset.field=key;
+    for(const [value,caption] of items)menu.add(new Option(caption,value));
+    menu.value=a[key]??'';
+    menu.onchange=()=>{change(menu.value);markChanged();drawDraft();};
+    label.append(menu);fields.append(label);
+  }
+  function text(key,title,list=false){
+    const label=make('label',title),input=make('input');
+    input.dataset.field=key;input.value=list?(a[key]||[]).join('、'):a[key]||'';
+    input.oninput=()=>{
+      const value=input.value.trim();
+      if(!value)delete a[key];
+      else a[key]=list?value.split(key==='names'?/[、;；\n]/:/[,，、]/).map(v=>v.trim()).filter(Boolean):value;
+      panel.querySelector('summary').textContent='执行时机与条件 · '+(executionText(a)||'立即执行');
+      markChanged();
+    };
+    label.append(input);fields.append(label);
+  }
+  const clearGate=()=>{for(const k of ['gate','traits','names','checkText'])delete a[k];};
+  if(a.timing==='攻击时'&&a.kind!=='公开潮数烧')select('executeAt','执行时机',[['','攻击时立即执行'],['攻击后','本次攻击结束时']],v=>{
+    if(v)a.executeAt=v;else delete a.executeAt;
+    if(a.gate!=='条件确认')clearGate();
+  });
+  if(a.activation){
+    if(a.timing==='攻击时'){panel.append(fields);row.append(panel);}
+    return;
+  }
+  const checks=(a.executeAt||a.timing)==='攻击后'?['正面倒置','攻击命中','攻击取消',...(['公开潮数烧','动作组合'].includes(a.kind)?['此卡伤害取消']:[])]:['公开牌顶'];
+  select('gate','执行条件',[['','无额外条件'],...[...checks,'条件确认'].map(k=>[k,k])],v=>{clearGate();if(v)a.gate=v;});
+  if(a.gate==='公开牌顶'){
+    text('traits','角色特征（顿号分隔）',true);text('names','或指定卡号或全名（顿号分隔）',true);
+  }
+  if(a.gate==='条件确认')text('checkText','需确认的是非条件');
+  text('payment','可选支付（无则留空）');
+  panel.append(fields);row.append(panel);
+}
+function requirementsEditor(row,a,sync){
+  const panel=make('details',undefined,'selection');
+  const requirements=a.requirements??[];
+  panel.open=!!requirements.length;
+  panel.append(make('summary','可计算发动前提 · '+requirements.length+' 项'));
+  const update=()=>{
+    a.requirements=requirements.length?requirements:undefined;
+    sync('requirements');markChanged();
+    panel.querySelector('summary').textContent='可计算发动前提 · '+requirements.length+' 项';
+  };
+  for(const [i,r] of requirements.entries()){
+    const controls=make('div',undefined,'line');
+    const type=make('select');
+    for(const kind of ['CX联动','手牌上限','其他前列角色','前列无其他角色','其他角色特征','区域卡名'])type.add(new Option(kind,kind));
+    type.value=r.kind;type.onchange=()=>{
+      requirements[i]=type.value==='前列无其他角色'?{kind:type.value}:type.value==='手牌上限'?{kind:type.value,max:5}:type.value==='其他角色特征'?{kind:type.value,trait:'',count:3}:type.value==='区域卡名'?{kind:type.value,zone:'手牌',names:[''],count:1}:{kind:type.value,name:''};
+      update();drawDraft();
+    };
+    controls.append(type);
+    function field(key,caption,isNumber=false,list=false){
+      const label=make('label',caption),input=make('input');
+      if(isNumber)Object.assign(input,{type:'number',min:key==='max'?0:1,max:50});
+      input.value=list?(r[key]??[]).join('、'):r[key]??'';
+      input.oninput=()=>{r[key]=isNumber?input.valueAsNumber:list?input.value.split(/[、;；\n]/).map(s=>s.trim()).filter(Boolean):input.value;update();};
+      label.append(input);controls.append(label);
+    }
+    if(r.kind==='手牌上限')field('max','最多张数',true);
+    else if(r.kind==='其他角色特征'){
+      field('trait','角色特征（不含《》）');field('count','其他角色至少几个',true);
+      controls.querySelector('input[type=number]').max=4;
+    }
+    else if(r.kind==='区域卡名'){
+      const zone=make('select');for(const z of ownZones)zone.add(new Option(z,z));zone.value=r.zone;
+      zone.onchange=()=>{r.zone=zone.value;update();};
+      controls.append(zone);field('names','卡号或全名（顿号分隔）',false,true);field('count',r.distinct?'至少几种':'至少张数',true);
+      const distinct=make('input'),label=make('label');
+      distinct.type='checkbox';distinct.checked=!!r.distinct;
+      distinct.onchange=()=>{r.distinct=distinct.checked;update();drawDraft();};
+      label.append(distinct,'只计不同卡名');controls.append(label);
+    }else if(r.kind==='前列无其他角色')controls.append(make('small','仅此卡在前列，后列可以有角色'));
+    else field('name','卡号或完整卡名');
+    controls.append(button('移除',()=>{requirements.splice(i,1);a.requirements=requirements;sync('requirements');markChanged();drawDraft();}));
+    panel.append(controls);
+  }
+  panel.append(button('添加前提',()=>{requirements.push({kind:'CX联动',name:''});update();drawDraft();}));
+  panel.append(button('保存时从条件文字识别',()=>{delete a.requirements;sync('requirements');markChanged();drawDraft();}));
+  row.append(panel);
+}
+let refSerial=0,refDelay;
+function referenceValues(rows){
+  const set=new Set();
+  function visit(v){
+    if(!v||typeof v!=='object')return;
+    if(Array.isArray(v.names))for(const n of v.names)set.add(n);
+    if(v.standbyName)set.add(v.standbyName);
+    if(v.op==='standby')set.add(v.cx);
+    if(v.name&&v.kind)set.add(v.name);
+    for(const node of Object.values(v))visit(node);
+  }
+  visit(rows);
+  for(const r of rows)if(r.requirements===undefined){
+    for(const m of (r.condition||'').matchAll(/[「『]([^」』]+)[」』]/g))set.add(m[1]);
+  }
+  return [...set].filter(s=>typeof s==='string'&&s.trim());
+}
+function scheduleRefs(immediate=false){
+  const names=referenceValues(draftRows),seq=++refSerial;
+  clearTimeout(refDelay);
+  el('nameRefs').hidden=!names.length;
+  const target=el('refList');
+  target.replaceChildren();
+  if(!names.length)return;
+  target.append(make('small','正在按完整卡名核对…'));
+  refDelay=setTimeout(async()=>{
+    try{
+      const rows=await api('/api/card-references',{names});
+      if(seq!==refSerial)return;
+      target.replaceChildren();
+      for(const r of rows){
+        const line=make('div',undefined,'linkEntry');
+        if(r.code){
+          const label=r.input===r.code?r.name:r.input+' → '+r.name;
+          line.append(make('span',label),button(r.code,async()=>{
+            try{await navigator.clipboard.writeText(r.code);el('refNote').textContent='已复制 '+r.code;}
+            catch{el('refNote').textContent='卡号 '+r.code;}
+          }));
+          if(r.codes.length>1){
+            const more=make('details');
+            more.append(make('summary','同名 '+r.codes.length+' 个卡号'),make('small',r.codes.join('、')));
+            line.append(more);
+          }
+        }else line.append(make('span',r.input),make('small','待核对 · 暂按原名匹配','unlinked'));
+        target.append(line);
+      }
+      target.append(make('small','',''));
+      target.lastChild.id='refNote';
+    }catch(e){if(seq===refSerial)target.textContent=e.message;}
+  },immediate?0:250);
+}
+el('checkRefs').onclick=()=>scheduleRefs(true);
+function drawDraft(){
+  scheduleRefs(true);
+  const box=el('draftRows');
+  box.replaceChildren();
+  draftRows.forEach((a,i)=>{
+    const row=make('div',undefined,'line');
+    if(a.choice)row.append(make('strong','互斥组 '+a.choice+' · 选项 '+draftRows.slice(0,i+1).filter(r=>r.choice===a.choice).length));
+    if(a.activation)row.append(make('strong','共同发动组 '+a.activation));
+    const sameGroup=other=>a.choice?other.choice===a.choice:a.activation&&other.activation===a.activation;
+    function sync(key){
+      if(!a.choice&&!a.activation)return;
+      draftRows.forEach((other,j)=>{
+        if(i===j||!sameGroup(other))return;
+        other[key]=key==='requirements'&&a[key]!==undefined?structuredClone(a[key]):a[key];
+        const input=box.children[j]?.querySelector('[data-field="'+key+'"]');
+        if(input){if(key==='optional')input.checked=a[key];else input.value=a[key];}
+      });
+    }
+    function pick(key,options,title){
+      const label=make('label',title),menu=make('select');
+      menu.dataset.field=key;
+      for(const v of options)menu.add(new Option(v,v));
+      menu.value=['choice','activation'].includes(key)?(a[key]||'独立'):a[key];
+      menu.onchange=()=>{
+        if(key==='timing'&&a.kind==='竖置'){
+          configureStandTiming(a,menu.value);markChanged();drawDraft();return;
+        }
+        if(key==='choice'||key==='activation'){
+          if(menu.value==='独立')delete a[key];
+          else {
+            a[key]=Number(menu.value);
+            delete a[key==='choice'?'activation':'choice'];
+            const source=draftRows.find(r=>r!==a&&r[key]===a[key]);
+            if(key==='activation'){
+              if(source?.timing==='攻击时'&&a.timing==='攻击后')a.executeAt='攻击后';
+            }
+            if(source)for(const k of ['timing','optional','condition','when'])a[k]=source[k];
+          }
+        }else if(key==='x')changeAmount(a,Number(menu.value));
+        else a[key]=typeof options[0]==='number'?Number(menu.value):menu.value;
+        if(key==='kind'){
+          if(menu.value===a.kind)return;
+          delete a.actions;
+          if(a.kind==='动作组合')Object.assign(a,{x:1,repeat:1,actions:[{op:'damage',points:1}]});
+          for(const k of ['selection','activation','choice','executeAt','gate','traits','names','checkText','payment','standbyName','noSoulGain','lookOwnTop','limitPerTurn','revealCount','shuffleOwn'])delete a[k];
+          if(!a.x&&a.kind!=='排潮反洗')a.x=1;
+          if(specialKinds.includes(a.kind)){
+            a.x=1;a.repeat=1;a.when='始终';
+            if(a.kind==='竖置')configureStandTiming(a,'攻击后');
+            else if(a.kind==='公开潮数烧')Object.assign(a,{timing:'攻击后',optional:false,gate:'攻击取消',revealCount:4,shuffleOwn:true,limitPerTurn:1});
+            else Object.assign(a,{timing:'攻击时',optional:false});
+          }else if(a.timing==='待机登场')a.timing='攻击时';
+        }
+        if(key==='timing'||key==='when')sync(key);
+        if(key==='timing'&&a.timing!=='高潮放置时')delete a.entry;
+        if(key==='timing')for(const other of draftRows){
+          if(other!==a&&!sameGroup(other))continue;
+          if(!['攻击时','攻击后'].includes(other.timing))delete other.activation;
+          for(const k of ['executeAt','gate','traits','names','checkText','payment'])delete other[k];
+        }
+        markChanged();if(['kind','x','choice','activation','timing'].includes(key))drawDraft();
+      };
+      label.append(menu);row.append(label);
+    }
+    pick('timing',a.kind==='竖置'?['攻击后','待机登场']:a.kind==='公开等级烧'?['攻击时']:a.kind==='公开潮数烧'?['攻击时','攻击后']:editingEvent()?['使用时']:timings,'选择时机');
+    pick('kind',Object.keys(hints).filter(k=>k!=='伤害（判定）'&&(!editingEvent()||!specialKinds.includes(k))),'效果');
+    const nums=Array.from({length:10},(_,j)=>j+1);
+    if(a.actions)row.append(make('small',actionText(a.actions)),button('编辑动作',()=>{
+      el('programEditor').open=true;
+      el('abilityJson').focus();
+    }));
+    else pick('x',a.kind==='竖置'?[1]:a.kind==='排潮反洗'?[0,...nums]:nums,a.kind==='公开潮数烧'?'每潮伤害点数':a.kind==='思出扒底烧'?'有潮烧点数':peekKind(a.kind)?'查看张数':selectable(a.kind)?'选牌张数':'数值');
+    if(!a.actions)pick('repeat',specialKinds.includes(a.kind)?[1]:nums,'次数');
+    pick('when',specialKinds.includes(a.kind)?['始终']:['始终','命中','取消'],'上一包');
+    if(!a.activation&&!specialKinds.includes(a.kind))pick('choice',['独立',1,2,3,4,5,6],'互斥组');
+    if(!a.choice&&!a.gate&&!a.payment&&a.kind==='伤害（不判定）'&&['攻击时','攻击后'].includes(a.timing))
+      pick('activation',['独立',1,2,3,4,5,6],'共同发动组');
+    const optional=make('input'),label=make('label',undefined,'check'),condition=make('input');
+    Object.assign(optional,{type:'checkbox',checked:a.optional});
+    optional.dataset.field='optional';condition.dataset.field='condition';
+    optional.onchange=()=>{a.optional=optional.checked;sync('optional');markChanged();};
+    label.append(optional,'可选');
+    Object.assign(condition,{placeholder:'联动、费用或其他前提',value:a.condition,maxLength:200});
+    condition.oninput=()=>{a.condition=condition.value;sync('condition');markChanged();};
+    row.append(label,condition);
+    if(i)row.append(button('上移',()=>{draftRows.splice(i,1);draftRows.splice(i-1,0,a);markChanged();drawDraft();}));
+    row.append(button('删除',()=>{draftRows.splice(i,1);markChanged();drawDraft();}));
+    if(!editingEvent()&&timings.includes(a.timing)){
+      const area=make('details');
+      area.style.width='100%';
+      area.append(make('summary','登场来源与联动登场'+(a.sources?' · '+a.sources.join('或'):a.entry?' · '+a.entry.from+' → 前列':'')));
+      const zones=['手牌','思出区','控室','卡组','时计','库存','等级区','指示物区'];
+      if(a.timing==='高潮放置时'){
+        const menu=make('select');
+        menu.add(new Option('场上角色发动',''));
+        for(const z of zones)menu.add(new Option('由'+z+'登场至前列',z));
+        menu.value=a.entry?.from??'';
+        menu.onchange=()=>{
+          if(menu.value){a.entry={from:menu.value};delete a.sources;}
+          else delete a.entry;
+          markChanged();drawDraft();
+        };
+        area.append(menu);
+        if(a.entry)for(const [key,title,max] of [['minLevel','最低等级',3],['stock','支付库存',50],['hand','弃手张数',50]]){
+          const label=make('label',title),field=make('input');
+          Object.assign(field,{type:'number',min:0,max,step:1,value:a.entry[key]??''});
+          field.oninput=()=>{if(field.value==='')delete a.entry[key];else a.entry[key]=field.valueAsNumber;markChanged();};
+          label.append(field);area.append(label);
+        }
+      }
+      if(!a.entry){
+        area.append(make('small','勾选允许的本回合登场来源，可多选。全部留空时不限来源。'));
+        const choices=make('div',undefined,'line');
+        for(const z of zones){
+          const label=make('label',undefined,'check'),box=make('input');
+          box.type='checkbox';box.checked=!!a.sources?.includes(z);
+          box.onchange=()=>{
+            const values=zones.filter((_,k)=>choices.querySelectorAll('input')[k].checked);
+            if(values.length)a.sources=values;else delete a.sources;
+            area.querySelector('summary').textContent='登场来源'+(values.length?' · '+values.join('或'):' · 不限');
+            markChanged();
+          };
+          label.append(box,z);choices.append(label);
+        }
+        area.append(choices);
+      }
+      row.append(area);
+    }
+    selectionEditor(row,a,markChanged);
+    executionEditor(row,a);
+    requirementsEditor(row,a,sync);
+    if(['排潮反洗','思出扒底烧',...specialKinds].includes(a.kind))row.append(make('small',hints[a.kind]));
+    box.append(row);
+  });
+}
+function addDamage(timing){
+  draftRows.push({timing,kind:'伤害（不判定）',x:1,repeat:1,when:'始终',optional:false,condition:''});
+  markChanged();drawDraft();
+}
+el('newEffect').onclick=()=>addDamage(editingEvent()?'使用时':'攻击时');
+el('addBefore').onclick=()=>addDamage('攻击时');
+el('addAfter').onclick=()=>addDamage('攻击后');
+function onPlay(effect=''){
+  for(const text of effect.split(/<br\s*\/?>|\r?\n/gi)){
+    const line=text.replace(/\s/g,'').normalize('NFKC');
+    if(!/^【自】.*此卡从手牌放置到舞台时/.test(line))continue;
+    const match=line.match(/对手将自己的(?:费用|库存)(?:区的卡)?全部(返回卡组,卡组洗切|放置到休息室),从自己的卡组顶将相同张数的卡放置到库存区/);
+    if(!match)continue;
+    const kind=match[1].startsWith('返回')?'摇匀':'洗费';
+    const heal=line.includes('选择1个执行')&&line.includes('自己时计区顶1张卡放置到休息室');
+    return {kind,text,heal,description:'登场 · '+kind+(heal?'（与回复 1 点二选一）':'（请核对条件和费用）')};
+  }
+}
+// A legacy configured flag may describe just the attack, not the printed effects.
+function keepCx(effect=''){
+  for(const text of effect.split(/<br\s*\/?>|\r?\n/gi)){
+    const line=text.normalize('NFKC').replace(/\s/g,'').replaceAll('控室','休息室');
+    const match=line.match(/对手从自己的休息室选择(\d+)张高潮卡,将休息室除(?:那张卡|那些卡|所选的卡)以外的卡全部返回卡组,卡组洗切/);
+    if(!match||!line.includes('此卡从手牌放置到舞台时'))continue;
+    const cost=text.match(/\[([^\]]+)\]/)?.[1];
+    return {timing:'登场',kind:'排潮反洗',x:Number(match[1]),repeat:1,when:'始终',
+      optional:line.includes('可以'),condition:cost?'支付 '+cost:'核对登场条件'};
+  }
+}
+// Keep printed limits separate from the strategy chosen for this attack.
+// Require the complete marker/phase/shuffle wording, not just "look at the top".
+function markerMocha(effect=''){
+  const lines=effect.normalize('NFKC').split(/<br\s*\/?>|\r?\n/gi).map(line=>line.replace(/\s/g,''));
+  for(const line of lines){
+    const m=line.match(/^【自】【CX联动】你的攻击阶段开始时,高潮区有「([^」]+)」的话,你可以选择自己的1张「([^」]+)」,将此卡反面朝上放置到那张卡的下方作为指示物。这样做的话,你看对手卡组顶(至多)?(10|[1-9])张卡,?选择(至多)?(10|[1-9])张卡放置到休息室,其余的卡返回卡组,对手将卡组洗切。?$/);
+    if(!m||Number(m[6])>Number(m[4])||lines.some(other=>other!==line&&/对手|伤害|灵魂|魂值/.test(other)))continue;
+    return {timing:'攻击阶段开始',kind:'假摩卡',x:Number(m[4]),repeat:1,when:'始终',optional:true,
+      selection:{chooser:'我方',lookMode:m[3]?'至多':'必须',count:Number(m[6]),mode:m[5]?'至多':'必须',target:'任意',strategy:strategies[0]},
+      condition:'「'+m[1]+'」联动，将此卡置于「'+m[2]+'」下作为指示物'};
+  }
+}
+function matchesMarker(row,rule){
+  return row.kind===rule.kind&&row.timing===rule.timing&&row.x===rule.x&&row.repeat===1&&row.optional&&row.when==='始终'&&
+    ['chooser','lookMode','count','mode','target'].every(k=>selectionOf(row)?.[k]===rule.selection[k]);
+}
+function usedAsMarker(card){
+  const rule=markerMocha(card.effect);
+  return !!rule&&activeEffects(card).some(a=>matchesMarker(a,rule));
+}
+function needsReview(card){
+  if(card.markerRules?.rideChoice||card.markerRules?.grant||card.markerRules?.resident||card.markerRules?.continuous&&card.markerRules?.ride)return false;
+  if(!card.configured)return true;
+  if(card.main?.length&&!getEffects(card).length&&!card.detected?.length&&card.type==='角色卡')return false;
+  if(card.detected?.some(a=>a.actions?.some(n=>n.op==='countMarkers'))&&!getEffects(card).some(a=>a.actions?.some(n=>n.op==='countMarkers')))return true;
+  if(card.detected?.some(a=>a.choice)&&!getEffects(card).some(a=>a.choice))return true;
+  if(card.type==='事件卡')return !getEffects(card).length;
+  const printed=card.effect||'';
+  const rows=getEffects(card);
+  if(card.detected?.some(a=>(a.sources||a.entry||a.timing==='高潮放置时')&&!rows.some(b=>b.timing===a.timing&&JSON.stringify(b.sources)===JSON.stringify(a.sources)&&!!b.entry===!!a.entry)))return true;
+  if(card.detected?.some(stagedOnly)&&!rows.some(stagedOnly))return true;
+  if(card.detected?.some(a=>specialKinds.includes(a.kind)&&!rows.some(r=>r.kind===a.kind&&r.timing===a.timing)))return true;
+  if(card.detected?.some(a=>a.kind==='思出扒底烧')&&!rows.some(a=>a.kind==='思出扒底烧'))return true;
+  const marker=markerMocha(printed);
+  if(marker&&!rows.some(a=>matchesMarker(a,marker)))return true;
+  const keep=keepCx(printed);
+  if(keep&&!rows.some(a=>a.kind===keep.kind&&a.timing===keep.timing&&a.x===keep.x))return true;
+  if(rows.length)return false;
+  if(onPlay(printed))return false; // Already handled by the legacy on-play control.
+  return /(?:给|给予|对)对手(?:造成)?[0-9０-９XＸ]+点伤害|造成的伤害(?:被|没有被|未被)取消时|对手(?:的|从自己|将自己|选择自己).{0,42}(?:卡组顶|卡组底|返回卡组|放置到时计区)|对手的休息室.{0,50}洗切/.test(printed);
+}
+function displayDetected(){
+  if(originalCard?.detected?.some(a=>a.choice)&&catalog.elements.effect.value===originalCard.effect){
+    el('detectedEffect').textContent='原文核对 · '+summarize(originalCard.detected,true)+'。同组只能选择一项。';return;
+  }
+  if(editingEvent()){
+    el('detectedEffect').textContent='事件卡 · 费用与使用条件请按实际战局确认。';
+    return;
+  }
+  const marker=markerMocha(catalog.elements.effect.value);
+  if(marker){
+    el('detectedEffect').textContent='原文核对 · '+describeEffect(marker)+'，其余洗回。发动后此卡不攻击，也不消耗触发。';
+    return;
+  }
+  const keep=keepCx(catalog.elements.effect.value);
+  if(keep){el('detectedEffect').textContent='原文核对 · 登场排潮反洗 '+keep.x+' · '+keep.condition;return;}
+  const detected=onPlay(catalog.elements.effect.value);
+  el('detectedEffect').textContent=detected?'识别到'+detected.description+'。加入方案后可选择发动，独立于追加伤害。':'';
+}
+function editActions(){
+  const box=el('eventRows');
+  box.replaceChildren();
+  updateLevels();
+  actions.forEach((a,i)=>{
+    const row=make('div',undefined,'line');
+    const inactive=a.variants&&(a.chosen==null||a.chosen==='auto');
+    row.append(make('strong',(i+1)+'. '+(inactive?choiceName(a.variants):a.kind)));
+    if(a.source)row.append(make('small',a.source));
+    if(a.variants){
+      const {variants,source}=a;
+      row.append(optionMenu(variants,variants.map((_,j)=>j),a.chosen,chosen=>{
+        actions[i]={...structuredClone(variants[typeof chosen==='number'?chosen:0]),source,variants,chosen,enabled:chosen!=null};
+        editActions();
+      },source));
+    }else if(a.timing==='使用时'&&(a.condition||a.optional)){
+      row.append(modeMenu(a.condition||a.kind,a.enabled==='auto'?'auto':a.enabled?'on':'off',
+        v=>{a.enabled=v==='auto'?'auto':v==='on';reset();},a.optional));
+    }
+    function menu(key,items,title){
+      const select=make('select');
+      select.setAttribute('aria-label',title);
+      for(const item of items)select.add(new Option(title+' '+item,item));
+      select.value=a[key];
+      select.onchange=()=>{
+        if(key==='x'){changeAmount(a,Number(select.value));editActions();return;}
+        a[key]=key==='when'?select.value:Number(select.value);reset();
+      };
+      row.append(select);
+    }
+    const nums=Array.from({length:11},(_,n)=>n);
+    if(!inactive&&!a.actions){
+      if(!['洗费','摇匀','射血','射血烧','毛球'].includes(a.kind))menu('x',nums,a.kind==='思出扒底烧'?'有潮烧点数':peekKind(a.kind)?'查看张数':selectable(a.kind)?'选牌张数':'数值');
+      menu('repeat',nums,'次数');
+      menu('when',['始终','命中','取消'],'上一包');
+    }
+    const swap=j=>{[actions[i],actions[j]]=[actions[j],a];editActions();};
+    if(i)row.append(button('上移',()=>swap(i-1)));
+    if(i+1<actions.length)row.append(button('下移',()=>swap(i+1)));
+    row.append(button('删除',()=>{actions.splice(i,1);editActions();}));
+    if(!inactive)selectionEditor(row,a,reset);
+    box.append(row);
+  });
+  reset();
+}
+el('appendEvent').onclick=()=>{
+  const kind=el('kind').value;
+  actions.push({kind,x:kind==='思出扒底烧'?3:1,repeat:1,when:'始终'});
+  editActions();
+};
+function plannedCard(c,i,plan=lastPlan){
+  const r=plan?.ranking.find(row=>row.index===i);
+  return {...c,enabled:[...new Set([...(plan?.setupEnabled?.[i]||[]),...c.enabled,...(r?.enabled||[])])]};
+}
+function legacySetup(c){
+  return !getEffects(c).length&&onPlay(c.effect);
+}
+el('copyAttacks').onclick=async()=>{
+  if(!selected.length){el('status').textContent='请先选择攻击卡。';return;}
+  if(opponentEnabled()||el('useOwnBattle').checked){el('status').textContent='双方战局请直接在推荐区分步结算。';return;}
+  if(selected.some(c=>getEffects(c).some(a=>stagedOnly(a)||(a.activation&&a.when!=='始终')))){
+    el('status').textContent='固定序列无法保留延迟、执行条件或支付选择。请在推荐区分步结算。';return;
+  }
+  if(selected.some(c=>{
+    const rows=getEffects(c),auto=c.auto.filter(i=>['攻击时','攻击后'].includes(rows[i].timing));
+    return auto.length>1||auto.some(i=>rows[i].timing==='攻击后'||rows.findIndex(a=>a.timing==='攻击时')!==i);
+  })){
+    el('status').textContent='固定事件序列无法保留中途决策。请先指定相关效果，或直接在推荐区分步结算。';return;
+  }
+  if(selected.some(missingChoice)){el('status').textContent='请先选择每张卡必选的效果。';return;}
+  if(!lastPlan||history.length||lastPlan.setupEnabled.length!==selected.length){
+    el('scope').value='both';
+    await calculate([]);
+    if(!lastPlan||history.length||lastPlan.setupEnabled.length!==selected.length)return;
+  }
+  const added=[],snapshot=selected.map((c,i)=>plannedCard(c,i));
+  for(const timing of timings.slice(0,3))for(const c of snapshot)for(const a of activeEffects(c))
+    if(a.timing===timing)added.push({...a,source:c.code});
+  let legacyIndex=0;
+  for(const c of snapshot){
+    const setup=legacySetup(c);
+    if(setup&&c.legacyMode!=='off'){
+      const choice=lastPlan.eventChoices[legacyIndex++];
+      if(c.legacyMode==='on'||choice)added.unshift({kind:setup.kind,x:1,when:'始终',repeat:1,source:c.code});
+    }
+  }
+  for(const c of snapshot){
+    if(c.attack===''||!Number.isInteger(Number(c.attack))||c.attack<0||c.attack>6){el('status').textContent='请核对攻击魂值。';return;}
+    const push=(x,kind='伤害（不判定）')=>added.push({kind,x,repeat:1,when:'始终',source:c.code});
+    if(usedAsMarker(c))continue;
+    for(const a of activeEffects(c))if(a.timing==='攻击时')added.push({...a,source:c.code});
+    push(Number(c.attack),'伤害（判定）');
+    for(const a of activeEffects(c))if(a.timing==='攻击后')added.push({...a,source:c.code});
+  }
+  actions.push(...added);
+  el('scope').value='only';
+  editActions();
+};
+el('clearEvents').onclick=()=>{actions.length=0;editActions();renderCards();};
+el('runEvents').onclick=()=>calculate([]);
+el('eventState').oninput=reset;
+el('levels').oninput=reset;
+let lastPlan,planRevision=0;
+function reset(keepHistory=false) {
+  cancelSolve();
+  planRevision++;
+  lastPlan=undefined;
+  updateLevels();
+  if(keepHistory!==true)history=[];
+  el('status').textContent = '';
+  el('results').replaceChildren(make('p',selected.length||actions.length?
+    '方案已修改，等待计算。请点击「计算推荐」或「计算序列」。':
+    '请先选择攻击卡或添加事件，再点击计算推荐。'));
+}
+function attackName(index){
+  return '#'+(index+1)+' '+selected[index].name;
+}
+let ownDeck=null,remaining=[],deckAmounts=[];
+function syncRemaining(){
+  if(!ownDeck)return;
+  const counts=[0,0,0];
+  ownDeck.items.forEach((c,i)=>{
+    if(deckAmounts[i]&&document.activeElement!==deckAmounts[i])deckAmounts[i].value=remaining[i]??'';
+    counts[c.triggers]+=remaining[i];
+  });
+  counts.forEach((n,i)=>el('t'+i).value=n);
+  el('triggerPanel').oninput();
+  renderCards();
+}
+function handInput(side){
+  const lines=el(side+'HandCards').value.split(/\r?\n/).map(s=>s.trim()).filter(Boolean);
+  const complete=el(side+'HandComplete').checked;
+  const cards=lines.map(s=>{
+    if(!s.includes('|'))return s;
+    const [kind,level,soul,name,traits='']=s.split('|').map(v=>v.trim());
+    if(!level||!soul||!name)return {type:'手填格式有误'};
+    return {type:kind==='CX'?'高潮卡':kind,name,level:Number(level),soul:Number(soul),traits:traits.split(/[,，、]/).map(t=>t.trim()).filter(Boolean)};
+  });
+  return lines.length||complete?{cards,complete}:undefined;
+}
+function updateHand(side){
+  const n=el(side+'HandCards').value.split(/\r?\n/).filter(v=>v.trim()).length;
+  el(side+'HandCount').textContent=n+' 张'+(el(side+'HandComplete').checked?' · 完整':'');
+  reset();
+}
+for(const side of ['self','opponent']){
+  el(side+'HandCards').oninput=()=>updateHand(side);
+  el(side+'HandComplete').onchange=()=>updateHand(side);
+}
+el('addHandCard').onclick=()=>{
+  const code=el('handFromDeck').value;
+  if(!code)return;
+  const field=el('selfHandCards');
+  field.value=[field.value.trim(),code].filter(Boolean).join('\n');
+  updateHand('self');
+};
+function showClimaxNames(){
+  const picker=el('handFromDeck');
+  picker.replaceChildren(new Option('从已导入卡组选择',''),...(ownDeck?.items??[]).map(c=>new Option(c.name+' · '+c.code,c.code)));
+  el('addHandCard').disabled=!ownDeck?.items?.length;
+  picker.disabled=el('addHandCard').disabled;
+  const names=new Set(ownDeck?.items.filter(c=>c.type==='高潮卡').map(c=>c.name)??[]);
+  el('ownCardNames').replaceChildren(...(ownDeck?.items??[]).filter(c=>names.has(c.name)).map(c=>new Option(c.code+' · '+c.name,c.code)));
+}
+el('useOwnBattle').onchange=()=>{el('ownBattleFields').hidden=!el('useOwnBattle').checked;reset();};
+el('ownBattleFields').oninput=()=>{reset();};
+for(const z of ownZones.filter(z=>!['前列','高潮区'].includes(z))){
+  const label=make('label',undefined,'check'),box=make('input');
+  box.type='checkbox';box.value=z;label.append(box,z==='舞台'?'舞台登记完整（含前后列）':z==='其他舞台'?'后列登记完整':z+'登记完整');el('zoneChecks').append(label);
+}
+let cxSerial=0,cxTimer;
+el('ownCx').oninput=()=>{
+  const name=el('ownCx').value.trim(),id=++cxSerial;
+  clearTimeout(cxTimer);
+  const box=el('cxResolved');box.textContent='';
+  if(!name||name==='无')return;
+  cxTimer=setTimeout(async()=>{
+    try{
+      const [r]=await api('/api/card-references',{names:[name],zone:'高潮区'});
+      if(id===cxSerial)box.textContent=r.code?r.name+' · '+r.code+' · 全场魂 +'+r.soulBonus+'（自动计入，指定角色加魂请手动填入）':'未找到对应卡号，请手动核对魂值';
+    }catch(e){if(id===cxSerial)box.textContent=e.message;}
+  },180);
+};
+function ownBattleState(){
+  if(!el('useOwnBattle').checked)return undefined;
+  const number=id=>el(id).value===''?undefined:el(id).valueAsNumber;
+  const cx=el('ownCx').value.trim();
+  const clock=number('ownClock'),hand=number('ownHand'),stock=number('ownStock');
+  const emptyZones=[[clock,'时计'],[hand,'手牌'],[stock,'库存']].flatMap(([n,zone])=>n===0?[zone]:[]);
+  const completeZones=[...(cx?['高潮区']:[]),...emptyZones,...[...el('zoneChecks').querySelectorAll('input:checked')].map(c=>c.value)];
+  const otherFront=el('extraFront').value.trimEnd().split(/\r?\n/).map(v=>v.trim());
+  const zones=el('namedZones').value.split(/\r?\n/).map(v=>v.trim()).filter(Boolean).map(line=>{
+    const [zone,name,n='1']=line.split('|').map(v=>v.trim());
+    return {zone:zone==='后列'?'其他舞台':zone,name,n:Number(n)};
+  });
+  for(const code of el('backRoles').value.split(/\r?\n/).map(s=>s.trim()).filter(Boolean)){
+    zones.push({zone:'其他舞台',name:code,n:1});
+  }
+  if(cx&&cx!=='无')zones.push({zone:'高潮区',name:cx,n:1});
+  return {level:number('ownLevel'),clock,hand,stock,cx:cx==='无'?'':cx||undefined,
+    zones,completeZones:[...new Set(completeZones)],otherFront,
+    frontComplete:completeZones.includes('舞台')||el('knownFront').checked||selected.filter(c=>!usedAsMarker(c)&&!c.waiting).length===3};
+}
+const defaultOdds=100;
+const manualOdds=(card,i)=>card.odds[i]===undefined?defaultOdds:card.odds[i];
+const exactReveal=(card,i)=>!!ownDeck&&el('triggerMode').value!=='fixed'&&card.odds[i]===undefined;
+function oddsEditor(row,card,index,rows){
+  rows.forEach((a,i)=>{
+    if(!['公开牌顶','正面倒置','条件确认'].includes(a.gate))return;
+    if(a.gate==='正面倒置'&&opponentEnabled())return;
+    const first=a.choice?rows.findIndex(b=>b.choice===a.choice):i;
+    if((a.choice||a.optional||a.condition)&&!card.auto.includes(first)&&!card.enabled.includes(i))return;
+    const reveal=a.gate==='公开牌顶',title=a.checkText||(reveal?'公开牌顶符合':a.gate);
+    const panel=make('div',undefined,'line');
+    panel.style.width='100%';
+    if(reveal&&ownDeck&&el('triggerMode').value!=='fixed'){
+      const method=make('select');
+      method.setAttribute('aria-label',attackName(index)+' 公开条件计算方式');
+      method.add(new Option('按剩余卡组明细','deck'));method.add(new Option('手动估计','manual'));
+      method.value=exactReveal(card,i)?'deck':'manual';
+      method.onchange=()=>{
+        if(method.value==='deck')delete card.odds[i];else card.odds[i]=defaultOdds;
+        renderCards();reset();
+      };
+      panel.append(method);
+      if(exactReveal(card,i)){
+        const matches=ownDeck.items.reduce((n,c,j)=>n+((a.names?.some(k=>k===c.code||k===c.nameCode||k.normalize('NFKC').replace(/\s/g,'')===c.name.normalize('NFKC').replace(/\s/g,''))||
+          (c.type==='角色卡'&&a.traits?.some(t=>c.traits?.includes(t))))?remaining[j]:0),0);
+        panel.append(make('small','初始牌库符合 '+matches+' / '+remaining.reduce((n,m)=>n+m,0)+' 张 · 公开后按同一张牌触发'));
+        row.append(panel);return;
+      }
+    }
+    const label=make('label',title+'概率（%）'),input=make('input');
+    Object.assign(input,{type:'number',min:0,max:100,step:'any',value:manualOdds(card,i)??''});
+    input.setAttribute('aria-label',attackName(index)+' '+title+'概率');
+    const note=make('small');
+    const explain=()=>note.textContent=(card.odds[i]===undefined?'默认按满足条件计算（100%）。':'')+
+      (reveal?'手动概率独立于触发。导入卡组并启用触发可按明细计算。':'可按实战修改概率，结算时仍可记录未满足。');
+    input.oninput=()=>{card.odds[i]=input.value===''?null:input.valueAsNumber;explain();reset();};
+    explain();label.append(input);panel.append(label,note);row.append(panel);
+  });
+}
+function renderCards() {
+  el('attackTotal').textContent=selected.filter(c=>!usedAsMarker(c)&&!c.waiting).length+' 次起始攻击';
+  el('cards').replaceChildren();
+  selected.forEach((card, index) => {
+    const updateMode=timing=>reset(history.length>0&&!history.some(h=>h.index===index)&&['攻击时','攻击后'].includes(timing));
+    const row = make('div', undefined, 'line');
+    const amount = make('input');
+    Object.assign(amount, {type:'number', min:0, max:6, value:card.attack});
+    amount.disabled=usedAsMarker(card);
+    amount.setAttribute('aria-label', attackName(index) + '攻击伤害');
+    amount.oninput = () => {card.attack = amount.value; reset();};
+    row.append(make('strong', attackName(index)), make('small', card.code + (card.icons ? ' · '+card.icons : '') + ' · 魂'), amount);
+    const effects=getEffects(card);
+    if(!card.waiting&&effects.some(a=>a.sources||a.entry)){
+      const label=make('label','本回合登场'),source=make('select');
+      source.setAttribute('aria-label',attackName(index)+' 本回合登场');
+      source.add(new Option('此前已在场',''));
+      const zones=new Set(effects.flatMap(a=>a.sources??[]));
+      for(const a of effects)if(a.entry){
+        zones.add(a.entry.from);
+        source.add(new Option(a.entry.from+' → 前列 · 待联动登场','pending:'+a.entry.from));
+      }
+      for(const z of new Set([...zones,'手牌','思出区','控室','卡组','时计','库存','等级区','指示物区']))
+        source.add(new Option('已从'+z+'登场',z));
+      source.value=card.entrySelection??(card.fromWaiting?'控室':'');
+      source.onchange=()=>{
+        card.entrySelection=source.value;
+        card.fromWaiting=source.value==='控室';
+        for(const key of Object.keys(card.mainAnswers??{}))if(key.startsWith('entry:'))delete card.mainAnswers[key];
+        renderCards();reset();
+      };
+      label.append(source);row.append(label);
+      if(source.value.startsWith('pending:'))row.append(make('small','按选择支付并登场计算。己方等级、库存、手牌和思出区填写支付前状态，手牌数扣除已放置的高潮。'));
+      else if(effects.some(a=>a.entry))row.append(make('small','已登场只检查本回合来源。要计算高潮放置时的登场与伤害，请选「待联动登场」。'));
+    }
+    const bonus=card.markerRules?.continuous;
+    if(bonus)row.append(make('small','按已登记前后列检查其他《'+bonus.trait+'》至少 '+bonus.count+' 张 · 自身 +'+bonus.power+'，己方回合再 +'+bonus.turnPower+' · '+bonus.extra+'（手动）。'));
+    if(!card.waiting)markerEditor(card,row,effects,index);
+    else if(card.markerLines)row.append(make('small','待机前请清空指示物。'));
+    const passive=card.markerRules?.continuous;
+    if(passive)row.append(make('small','其他《'+passive.trait+'》至少 '+passive.count+' 张时，自身本回合战斗力 +'+(passive.power+passive.turnPower)+'（按已登记舞台） · '+passive.extra+'。搭乘后只作指示物。'));
+    if(opponentEnabled()&&!usedAsMarker(card)){
+      const fields=make('div',undefined,'line');
+      fields.style.width='100%';
+      const lane=make('select'),power=make('input'),attack=make('select');
+      lane.add(new Option('自动对位（择优）',''));laneNames.forEach((name,i)=>lane.add(new Option(name,i)));
+      lane.value=card.lane??'';lane.disabled=!!card.waiting;
+      lane.setAttribute('aria-label',attackName(index)+' 前列位置');
+      Object.assign(power,{type:'number',min:0,max:1000000,value:card.combatPower,placeholder:'未知'});
+      power.style.width='100px';power.setAttribute('aria-label',attackName(index)+' 当前战斗力');
+      for(const [v,label] of [['自动','自动推荐攻法'],['正面','正面攻击'],['侧面','侧面攻击']])attack.add(new Option(label,v));
+      attack.value=card.attackMode;attack.setAttribute('aria-label',attackName(index)+' 攻击方式');
+      lane.onchange=()=>{card.lane=lane.value===''?undefined:Number(lane.value);renderCards();reset();};
+      power.oninput=()=>{card.combatPower=power.value;reset();};
+      attack.onchange=()=>{card.attackMode=attack.value;renderCards();reset();};
+      const pLabel=make('label','当前战斗力');pLabel.append(power);
+      fields.append(lane,pLabel,attack);row.append(fields);
+      row.append(make('small','魂值填高潮全场加成、攻法与触发前的数值，战斗力填写含应援、进攻增益的预计战力。'));
+    }
+    const standby=effects.find(isStandbyStand);
+    if(standby){
+      const label=make('label','初始位置'),menu=make('select');
+      menu.setAttribute('aria-label',attackName(index)+' 初始位置');
+      menu.add(new Option('前列 · 已从控室登场','fromWaiting'));
+      menu.add(new Option('前列 · 普通登场','front'));
+      menu.add(new Option('控室 · 待机候选','waiting'));
+      menu.value=card.waiting?'waiting':card.fromWaiting?'fromWaiting':'front';
+      menu.onchange=()=>{card.waiting=menu.value==='waiting';card.fromWaiting=menu.value!=='front';delete card.entrySelection;renderCards();reset();};
+      label.append(menu);row.append(label);
+      row.append(make('small','控室候选需确认满足登场等级、费用及所在区域。指定 CX 触发后可选择前列位置。'));
+      if(standby.noSoulGain&&(card.waiting||card.fromWaiting))row.append(make('small','从控室登场回合，攻击及触发不得增加魂值。'));
+    }
+    groupedEffects(effects).forEach(indices=>{
+      let i=indices[0],a=effects[i];
+      if(a.entry){
+        const deployment=card.entrySelection==='pending:'+a.entry.from;
+        if(deployment)row.append(make('small',describeEffect(a)+' · '+a.condition));
+        return;
+      }
+      if(a.sources&&!a.sources.includes((card.waiting||card.fromWaiting?'控室':card.entrySelection||'').replace(/^pending:/,''))){
+        row.append(make('small',a.timing+' · 登场来源不符，跳过 '+a.sources.join('或')+' 登场效果'));
+        return;
+      }
+      if(a.choice){
+        const current=card.auto.includes(i)?'auto':indices.find(j=>card.enabled?.includes(j));
+        row.append(optionMenu(effects,indices,current,next=>{
+          card.enabled=(card.enabled||[]).filter(j=>!indices.includes(j));
+          card.auto=card.auto.filter(j=>!indices.includes(j));
+          if(next==='auto')card.auto.push(indices[0]);
+          else if(next!=null)card.enabled.push(next);
+          renderCards();updateMode(a.timing);
+        },attackName(index)));
+        if(current==null)return;
+        if(current==='auto'){
+          const pick=indices.find(j=>selectable(effects[j].kind));
+          if(pick==null)return;
+          i=pick;
+        }else i=current;
+        a=effects[i];
+      }else{
+        const title=(a.activation?summarize(indices.map(j=>effects[j]),true):describeEffect(a))+(a.condition?' · '+a.condition:'');
+        if(a.optional||a.condition){
+          row.append(modeMenu(title,card.auto.includes(i)?'auto':card.enabled.includes(i)?'on':'off',v=>{
+            card.auto=card.auto.filter(n=>n!==i);card.enabled=card.enabled.filter(n=>n!==i);
+            if(v==='auto')card.auto.push(i);
+            if(v==='on')card.enabled.push(i);
+            if(markerMocha(card.effect)||stagedOnly(a))renderCards();
+            updateMode(a.timing);
+          },a.optional));
+        }else row.append(make('small',title));
+      }
+      if(selectable(a.kind)){
+        const menu=make('select');
+        menu.setAttribute('aria-label',a.kind+' 本次策略');
+        for(const value of strategies)menu.add(new Option('本次 · '+value,value));
+        menu.value=card.strategies?.[i]??selectionOf(a).strategy;
+        menu.onchange=()=>{card.strategies={...card.strategies,[i]:menu.value};reset();};
+        row.append(menu);
+      }
+    });
+    oddsEditor(row,card,index,effects);
+    if(effects.some(a=>a.payment))row.append(make('small','推荐假定费用可用，实际支付由你确认。联动或手牌条件不满足时请选择禁止发动。'));
+    if(usedAsMarker(card))row.append(make('small','已作为指示物 · 不参与攻击判定'));
+    const detected=!getEffects(card).length&&onPlay(card.effect);
+    if(detected){
+      const label=modeMenu(detected.description,card.legacyMode,v=>{card.legacyMode=v;reset();});
+      const detail=make('details');
+      detail.append(make('summary','查看登场条件'),make('p',detected.text));
+      row.append(label,detail);
+    }
+    row.append(button('再加一张',()=>{
+      selected.push({...card,mainAnswers:{},markerLines:'',ridePicks:{},rideInputs:{},auto:[...card.auto],enabled:[...card.enabled],odds:{...card.odds}});
+      reset();renderCards();
+    }));
+    row.append(button('移除', () => {selected.splice(index, 1);reset();renderCards();}));
+    el('cards').append(row);
+  });
+}
+function missingChoice(card){
+  const rows=getEffects(card);
+  return groupedEffects(rows).some(ids=>{
+    const a=rows[ids[0]];
+    return a.choice&&!a.optional&&!a.condition&&!card.auto.includes(ids[0])&&!ids.some(i=>card.enabled?.includes(i));
+  });
+}
+function addEventCard(card){
+  const rows=getEffects(card);
+  if(!rows.length||rows.some(a=>a.timing!=='使用时')){
+    el('status').textContent='事件卡缺少使用时效果，请重新解析。';return;
+  }
+  const groups=groupedEffects(rows);
+  if(actions.length+groups.length>40){el('status').textContent='最多 40 行事件，请先缩短序列。';return;}
+  const source=card.code+' · '+card.name;
+  for(const indices of groups){
+    const a=rows[indices[0]];
+    if(a.choice)actions.push({...a,source,variants:indices.map(i=>rows[i]),chosen:'auto'});
+    else actions.push({...a,source,enabled:a.optional?'auto':!a.condition});
+  }
+  clearTimeout(timer);serial++;
+  query.value='';
+  closeMatches();
+  el('cardView').replaceChildren();
+  editActions();
+  if(rows.some(a=>['洗费','摇匀'].includes(a.kind))&&!el('stock').valueAsNumber){
+    el('stock').focus();
+    el('stock').scrollIntoView({block:'center'});
+  }else el('eventState').scrollIntoView({block:'center'});
+}
+function add(card) {
+  if(card.markerRules?.grant||card.markerRules?.resident)return viewCard(card);
+  if(card.type==='事件卡')return addEventCard(card);
+  clearTimeout(timer);
+  serial++;
+  query.value = '';
+  closeMatches();
+  selected.push(initialCard(card));
+  reset();
+  renderCards();
+}
+let revision=0, ready=false;
+const catalog=el('catalog');
+const info=el('draftInfo');
+function showModel(data){
+  ready=data.ready;
+  el('rememberKey').disabled=!data.canRemember;
+  el('rememberKey').checked=data.canRemember&&(!ready||data.source==='saved');
+  const state={saved:'已加密保存',session:'仅本次启用',environment:'环境变量'};
+  el('modelState').textContent=ready?data.model+' · '+state[data.source]:data.warning||'未设置 API Key';
+  if(data.warning)el('modelMessage').textContent=data.warning;
+  if(ready){
+    el('base').value=data.base;
+    el('model').value=data.model;
+    el('provider').selectedIndex=['https://api.deepseek.com','https://api.openai.com/v1'].indexOf(data.base);
+    if(el('provider').selectedIndex<0) el('provider').selectedIndex=2;
+  }
+}
+const initialSettings=api('/api/llm/settings').then(showModel).catch(err=>el('modelState').textContent=err.message);
+el('testModel').onclick=async()=>{
+  await initialSettings;
+  const msg=el('modelMessage'),btn=el('testModel');
+  btn.disabled=true;
+  try{
+    const saved=await api('/api/llm/settings');
+    const base=el('base').value.trim().replace(/\/+$/,'').replace(/\/chat\/completions$/,'');
+    if(el('secret').value||(saved.ready?(saved.base!==base||saved.model!==el('model').value.trim()):base!=='https://api.deepseek.com')){
+      msg.textContent='请先启用当前配置，再测试连接。';return;
+    }
+    msg.textContent='正在检查模型列表，不发送卡片内容…';
+    msg.textContent=(await api('/api/llm/test',{})).message;
+  }catch(e){msg.textContent=e.message;}
+  finally{btn.disabled=false;}
+};
+el('provider').onchange=()=>{
+  const i=el('provider').selectedIndex;
+  el('base').value=['https://api.deepseek.com','https://api.openai.com/v1',''][i];
+  el('model').value=['deepseek-flash','gpt-4.1-mini',''][i];
+  el('secret').value='';
+};
+el('openSettings').onclick=()=>{el('settings').open=true;el('settings').scrollIntoView();};
+el('forget').onclick=async()=>{
+  try{showModel(await api('/api/llm/settings',{clear:true}));}
+  catch(err){el('modelMessage').textContent=err.message;return;}
+  el('secret').value='';
+  el('modelMessage').textContent='密钥已清除';
+  revision++;
+  el('parseEffect').disabled=false;
+  info.textContent='';
+};
+el('modelForm').onsubmit=async e=>{
+  e.preventDefault();
+  await initialSettings;
+  try{
+    showModel(await api('/api/llm/settings',{base:el('base').value,model:el('model').value,key:el('secret').value,remember:el('rememberKey').checked}));
+    el('secret').value='';
+    el('modelMessage').textContent='已设置，首次解析时验证连接。';
+    if(pending){el('entry').scrollIntoView();parseEffect();}
+  }catch(err){el('modelMessage').textContent=err.message;}
+};
+async function parseEffect(){
+  el('acceptDraft').hidden=true;
+  const id=++revision;
+  await initialSettings;
+  if(id!==revision)return;
+
+  const f=catalog.elements;
+  f.configured.checked=false;
+  el('parseEffect').disabled=true;
+  el('confirmBasic').hidden=true;
+  info.textContent='正在解析效果… 修改字段会取消应用本次草稿。';
+  try{
+    const detected=!editingEvent()&&onPlay(f.effect.value);
+    const simple=detected?.heal && !/伤害|灵魂|魂值|对手的时计/.test(f.effect.value);
+    const marker=!editingEvent()&&markerMocha(f.effect.value);
+    const keep=!editingEvent()&&keepCx(f.effect.value);
+    let d;
+    try {
+      if(marker){
+        d={kind:'events',events:[marker],
+          reason:'本地原文规则 · 这是可选效果。发动后此卡作为指示物，不再参与攻击。'};
+      }else d=simple?{kind:'events',events:[{timing:'登场',kind:detected.kind,x:1,repeat:1,when:'始终',optional:true,condition:'与回复 1 点二选一'}],reason:'登场可选回复 1 点或'+detected.kind+'，选卡后选择。'}:await api('/api/llm/draft',{type:originalCard?.type||'角色卡',name:f.name.value,code:f.code.value,effect:f.effect.value,soul:Number(f.soul.value)});
+    }catch(err){
+      if(!keep)throw err;
+      d={kind:'unsupported',reason:err.message};
+    }
+    if(id!==revision)return;
+    if(keep&&!d.events?.some(a=>a.kind===keep.kind&&a.x===keep.x&&a.timing===keep.timing)){
+      const others=(d.events||[]).filter(a=>!(a.timing==='登场'&&['排潮反洗','反洗','摇匀','洗费'].includes(a.kind)));
+      const reason=d.kind==='unsupported'?d.reason:'模型没有返回与原文一致的排潮反洗。';
+      if(d.kind==='unsupported'&&/给对手|造成.{0,8}伤害/.test(f.effect.value)){
+        info.textContent=reason+' 请手动核对其他效果，原配置未变。';return;
+      }
+      d={...d,kind:'events',events:[keep,...others],
+        reason:reason+' 已按原文规则补入排潮反洗，请核对全部效果。'};
+    }
+    if(editingEvent()&&d.kind==='none'&&!d.main?.length&&!originalCard?.markerRules?.grant){
+      info.textContent='未提取到可计算的事件。'+d.reason+' 如有遗漏，可手动添加使用时效果。';return;
+    }
+    if(d.markerRules&&originalCard)originalCard.markerRules=d.markerRules;
+    if(d.kind==='none' && !d.main?.length && !d.events?.length && needsReview({effect:f.effect.value,configured:1,markerRules:originalCard?.markerRules})){
+      info.textContent='原文可能包含特殊事件，但模型返回空配置。请重新解析或手动核对，未覆盖原配置。';
+      return;
+    }
+    if(d.kind==='unsupported'){
+      if(d.main?.length)setMain(d.main);
+      info.textContent='需人工处理，当前引擎无法完整表达。'+d.reason;
+      el('confirmBasic').hidden=true;
+      return;
+    }
+    if(!f.aliases.value.trim()) f.aliases.value=d.aliases || f.name.value.trim().split(/[ 　]+/).pop().split('・')[0];
+    setMain(d.main);setProgram(d.abilities||[]);draftRows=d.events||[];drawDraft();
+    if(el('programEditor').open)loadProgram();
+    el('confirmBasic').hidden=true;
+    el('acceptDraft').hidden=false;
+    info.textContent='待确认 · '+(draftRows.length?summarize(draftRows,true):'无额外伤害')+'。'+d.reason+' 核对后点击「确认草稿并保存」。';
+  }catch(err){if(id===revision)info.textContent=err.message;}
+  finally{if(id===revision)el('parseEffect').disabled=false;}
+}
+el('parseEffect').onclick=parseEffect;
+catalog.oninput=e=>{
+  if(e.target===el('abilityJson'))return;
+  if(e.target.name==='effect')displayDetected();
+  el('acceptDraft').hidden=true;
+  if(e.target.name==='configured' && !el('parseEffect').disabled)return;
+  revision++;
+  el('parseEffect').disabled=false;
+  if(e.target.name!=='configured' && e.target.name!=='aliases' && e.target.name!=='source') catalog.elements.configured.checked=false;
+  info.textContent='资料已修改，请核对后确认。';
+};
+el('discardDraft').onclick=()=>{if(originalCard)fill(originalCard);};
+function fill(card) {
+  originalCard=card;
+  el('catalogType').textContent=card.type||'角色卡';
+  catalog.elements.soul.parentElement.hidden=editingEvent();
+  el('roleHelp').hidden=el('addBefore').hidden=el('addAfter').hidden=editingEvent();
+  el('eventHelp').hidden=!editingEvent();
+  el('discardDraft').hidden=!!card.remote;
+  el('acceptDraft').hidden=true;
+  revision++;
+  info.textContent='';
+  el('parseEffect').disabled=false;
+  const form = el('catalog');
+  for (const key of ['code','name','aliases','soul','effect','source','icons','level','power']) form.elements[key].value = card[key]??'';
+  form.elements.traits.parentElement.hidden=editingEvent();
+  form.elements.traits.value=(card.traits??[]).join('、');
+  displayDetected();
+  setMain(card.main);setProgram(card.abilities||[]);draftRows=getEffects(card);drawDraft();
+  if(el('programEditor').open)loadProgram();
+  form.elements.configured.checked = Boolean(card.configured);
+  el('saveStatus').textContent = pending ? '请核对卡号和效果。资料已填好，未确认的效果不会参与推荐。' : '';
+  el('confirmBasic').hidden = !pending||editingEvent();
+  el('saveCard').textContent = pending ? '核对并保存（已配置则加入）' : '按卡号保存';
+  el('entry').open = true;
+  el('entry').scrollIntoView();
+}
+const query = el('search').querySelector('input');
+let serial = 0, timer, pending = false;
+function viewCard(card){
+  const box=el('cardView');
+  box.replaceChildren(make('strong',card.type+' · '+card.name+' · '+card.code),
+    make('p',card.icons||('触发魂 +'+card.triggers)),make('p',card.effect||'无效果文本'),
+    button('关闭详情',()=>box.replaceChildren()));
+  const g=card.markerRules?.grant,ride=card.main?.find(a=>a.timing==='搭乘')?.target??card.markerRules?.ride;
+  if(card.main?.some(a=>a.timing==='成为指示物时'&&a.listener==='自身')){
+    box.append(make('p','成为指示物时 · 选择宿主登记这一次新放置。'));
+    selected.forEach((host,i)=>{
+      if(host.waiting)return;
+      box.append(button('新放置至 '+attackName(i),()=>{
+        host.markerLines=[host.markerLines,'!'+card.code].filter(Boolean).join('\n');
+        reset();renderCards();box.replaceChildren();
+      }));
+    });
+  }
+  const passive=card.markerRules?.resident;
+  if(passive)box.append(make('small','在指示物区时，宿主持有 '+passive.traits.join(' 或 ')+' · 攻击时可支付 '+passive.cost+' 烧 '+passive.points+'。使用宿主的指示物登记栏填写本卡卡号。'));
+  if(g||ride){
+    const target=g?.target??ride;
+    const normalize=s=>s.normalize('NFKC').replace(/\s/g,'');
+    box.append(make('p',g?'本回合从思出区贴到无指示物的「'+target+'」 · 战斗力 +'+g.power+' · '+g.timing+'可支付 '+g.cost+' 烧 '+g.points:'搭乘对象「'+target+'」 · '+(card.markerRules?.onRide?'加入后自动展开搭乘步骤':'搭乘后请按原文手动结算')+'，自身能力不转移'));
+    selected.forEach((host,i)=>{
+      if(normalize(host.name)!==normalize(target)||host.waiting)return;
+      const action=button((g?'确认本回合贴付至 ':'搭乘至 ')+attackName(i),()=>{
+        host.markerLines=[host.markerLines,'+'+card.code].filter(Boolean).join('\n');
+        reset();renderCards();box.replaceChildren();
+      });
+      action.disabled=!!(g?.empty&&registeredMarkers(host).length);
+      box.append(action);
+    });
+    box.append(make('small','先将宿主加入攻击方案。按实际放置结果登记，思出区和搭乘前的牌库调整请同步手动更新。'));
+  }
+  box.scrollIntoView({block:'nearest'});
+}
+function choose(card) {
+  if(card.main?.some(a=>a.timing==='成为指示物时'&&a.listener==='自身')&&!card.main.some(a=>a.timing==='登场')&&!getEffects(card).length&&!card.configured){
+    closeMatches();query.value='';viewCard(card);return;
+  }
+  if(card.markerRules?.grant||card.markerRules?.resident){
+    closeMatches();query.value='';viewCard(card);return;
+  }
+  if(card.type==='高潮卡'){
+    viewCard(card);
+    if(card.remote){
+      const status=make('small','正在保存高潮卡…');
+      el('cardView').append(status);
+      api('/api/cx',{code:card.code}).then(saved=>{
+        status.textContent='已保存至本地 · '+saved.versions.join('、');
+      }).catch(err=>{status.textContent='保存失败 · '+err.message;});
+    }
+    return;
+  }
+  if (card.configured&&!needsReview(card)) return add(card);
+  pending = true;
+  fill(card);
+  parseEffect();
+}
+const picker=el('picker'), popup=el('matches'), list=el('matchList');
+let activeRow=-1, candidates=[];
+function positionMatches(){
+  if(popup.hidden)return;
+  const rect=picker.getBoundingClientRect();
+  const viewport=window.visualViewport;
+  const top=viewport?.offsetTop||0;
+  const bottom=top+(viewport?.height||innerHeight);
+  const below=bottom-rect.bottom-14,above=rect.top-top-14;
+  const flip=below<220 && above>below;
+  popup.classList.toggle('above',flip);
+  popup.style.maxHeight=Math.max(96,Math.min(364,flip?above:below))+'px';
+}
+function setExpanded(open){
+  popup.hidden=!open;
+  picker.classList.toggle('open',open);
+  query.setAttribute('aria-expanded',String(open));
+  el('toggleMatches').setAttribute('aria-expanded',String(open));
+  if(open)positionMatches();
+}
+function closeMatches(){
+  clearTimeout(timer);
+  serial++;
+  setExpanded(false);
+  activeRow=-1;
+  candidates=[];
+  query.removeAttribute('aria-activedescendant');
+  list.replaceChildren();
+}
+function highlight(index){
+  const old=list.children[activeRow];
+  if(old){old.classList.remove('active');old.setAttribute('aria-selected','false');}
+  activeRow=index;
+  const row=list.children[index];
+  if(!row){query.removeAttribute('aria-activedescendant');return;}
+  row.classList.add('active');
+  row.setAttribute('aria-selected','true');
+  query.setAttribute('aria-activedescendant',row.id);
+  const y=row.offsetTop-list.offsetTop;
+  if(y<list.scrollTop)list.scrollTop=y;
+  else if(y+row.offsetHeight>list.scrollTop+list.clientHeight)list.scrollTop=y+row.offsetHeight-list.clientHeight;
+}
+function pick(card){
+  closeMatches();
+  choose(card);
+}
+function matchRow(card,i){
+  const row=make('div',undefined,'matchRow');
+  row.id='match-'+i;
+  row.setAttribute('role','row');
+  row.setAttribute('aria-selected','false');
+  const cx=card.type==='高潮卡',event=card.type==='事件卡';
+  const main=button('',()=>pick(card));
+  main.className='pickCard';
+  main.tabIndex=-1;
+  const badge=make('span',cx?'CX':event?'事件':'角色','cardBadge'+(cx?' cx':event?' event':''));
+  const text=make('span',undefined,'matchText');
+  const title=make('strong',card.name);
+  const key=query.value.trim();
+  const pos=card.name.toLowerCase().indexOf(key.toLowerCase());
+  if(key&&pos!==-1)title.replaceChildren(card.name.slice(0,pos),make('mark',card.name.slice(pos,pos+key.length)),card.name.slice(pos+key.length));
+  const configured=getEffects(card);
+  const effects=summarize(configured.length&&!needsReview(card)?configured:card.detected||configured)||
+    (markerMocha(card.effect)?shortEffect(markerMocha(card.effect)):card.hint||onPlay(card.effect)?.kind);
+  const meta=[card.code,card.remote?'UClimax':'本地',card.versions?.length>1?card.versions.length+' 个版本共用': '',card.phonetic?'拼音':card.approximate?'近似':'',
+    cx||event?card.icons:'魂 '+card.soul].filter(Boolean).join(' · ');
+  text.append(title,make('small',meta));
+  if(effects)text.append(make('small',effects,'effectTag'));
+  const review=!cx&&needsReview(card);
+  const stat=make('span',cx?'详情':card.markerRules?.grant?'贴付':review?(card.configured?'待补全':'待配置'):'加入','matchStat'+(review?' pending':''));
+  main.append(badge,text,stat);
+  main.title=card.name+' · '+meta+(effects?' · '+effects:'');
+  const cell=make('div');
+  cell.setAttribute('role','gridcell');
+  cell.style.cssText='flex:1;min-width:0;display:flex';
+  cell.append(main);
+  row.append(cell);
+  function secondary(label,description,run){
+    const b=button(label,()=>{closeMatches();run();});
+    b.className='secondary';
+    b.title=description;
+    b.setAttribute('aria-label',description+' '+card.code);
+    const wrap=make('div');
+    wrap.setAttribute('role','gridcell');
+    wrap.append(b);row.append(wrap);
+  }
+  if(event||card.markerRules?.ride||card.markerRules?.grant)secondary('详情','查看详情',()=>viewCard(card));
+  if(!card.remote&&!cx)secondary('编辑','编辑 / 重新解析',()=>{pending=false;fill(card);});
+  return row;
+}
+function showMatches(cards,message,versions=false){
+  const prev=candidates[activeRow]?.code;
+  const scroll=list.scrollTop;
+  candidates=cards;
+  activeRow=-1;
+  list.replaceChildren(...cards.map(matchRow));
+  el('matchCount').textContent=message;
+  el('versions').hidden=!versions||cards.some(c=>c.exactCode);
+  setExpanded(true);
+  list.scrollTop=prev?scroll:0;
+  highlight(prev?cards.findIndex(c=>c.code===prev):-1);
+}
+async function lookup(commit=false, remoteOnly=false, initialDirection=0) {
+  clearTimeout(timer);
+  const id=++serial,q=query.value.trim();
+  el('cardView').replaceChildren();
+  const url='?q='+encodeURIComponent(q);
+  try {
+    let cards=remoteOnly?[]:await api('/api/cards'+url);
+    if(id!==serial)return;
+    const includeOnline=q&&(!cards.length||cards[0].approximate);
+    if(includeOnline){
+      const local=cards;
+      showMatches(local,'正在查询 UClimax…');
+      if(initialDirection&&local.length)highlight(initialDirection===1?0:local.length-1);
+      let online=[];
+      try{online=await api('/api/online'+url);}
+      catch(err){
+        if(id===serial)showMatches(local,local.length?'离线卡库查询失败，仅显示本地结果':err.message);
+        return;
+      }
+      if(id!==serial)return;
+      cards=[...online.filter(c=>!c.approximate),...local.filter(c=>c.phonetic),
+        ...online.filter(c=>c.phonetic),...local.filter(c=>!c.phonetic),
+        ...online.filter(c=>c.approximate&&!c.phonetic)];
+    } else if(commit&&q){
+      const exact=cards.find(c=>c.exactCode);
+      const literals=cards.filter(c=>!c.approximate);
+      if(exact||literals.length===1)return pick(exact||literals[0]);
+    }
+    showMatches(cards,cards.length?(q?'匹配卡牌':'本地卡库')+' · '+cards.length+' 张':'没有匹配的卡牌',!!q&&!includeOnline&&!!cards.length);
+    if(initialDirection&&cards.length&&activeRow<0)highlight(initialDirection===1?0:cards.length-1);
+  }catch(err){if(id===serial)showMatches([],err.message);}
+}
+function scheduleLookup(event){
+  closeMatches();
+  if(!event.isComposing&&query.value.trim())timer=setTimeout(()=>lookup(),200);
+}
+query.oninput=scheduleLookup;
+query.addEventListener('compositionend',scheduleLookup);
+query.onclick=()=>{if(popup.hidden)lookup();};
+query.onkeydown=e=>{
+  if(e.isComposing||e.keyCode===229)return;
+  if(e.key==='ArrowDown'||e.key==='ArrowUp'){
+    e.preventDefault();
+    const step=e.key==='ArrowDown'?1:-1;
+    if(popup.hidden){lookup(false,false,step);return;}
+    const n=candidates.length;
+    if(n)highlight(activeRow<0?(step===1?0:n-1):(activeRow+n+step)%n);
+  }
+};
+picker.addEventListener('keydown',e=>{
+  if(e.key==='Escape'&&!e.isComposing){
+    e.preventDefault();closeMatches();query.focus({preventScroll:true});
+  }
+});
+el('toggleMatches').onclick=()=>{
+  query.focus({preventScroll:true});
+  if(popup.hidden)lookup();else closeMatches();
+};
+el('versions').onclick=()=>{query.focus({preventScroll:true});lookup(false,true);};
+el('search').onsubmit=e=>{
+  e.preventDefault();
+  if(activeRow>=0)pick(candidates[activeRow]);else lookup(true);
+};
+function dismissOutside(e){
+  if(!picker.contains(e.target))closeMatches();
+}
+document.addEventListener('pointerdown',dismissOutside);
+document.addEventListener('focusin',dismissOutside);
+window.addEventListener('resize',positionMatches);
+window.visualViewport?.addEventListener('resize',positionMatches);
+el('acceptDraft').onclick=()=>{catalog.elements.configured.checked=true;catalog.requestSubmit();};
+el('confirmBasic').onclick = () => {
+  const form=el('catalog');
+  if(draftRows.length) {
+    el('saveStatus').textContent='已有追加伤害，请核对配置后保存。';
+    return;
+  }
+  form.elements.configured.checked=true;
+  form.requestSubmit();
+};
+el('catalog').onsubmit = async event => {
+  event.preventDefault();
+  if(programDirty){el('saveStatus').textContent='请先校验并应用动作组合，或重新读取当前效果。';return;}
+  if(el('parseEffect').disabled){el('saveStatus').textContent='正在解析，请等草稿生成后再确认。';return;}
+  if(editingEvent()&&!draftRows.length&&!(el('mainProgram').value.trim()&&el('mainProgram').value.trim()!=='[]')){
+    el('saveStatus').textContent='请先识别或手动添加使用时效果。';return;
+  }
+  const marker=!editingEvent()&&markerMocha(catalog.elements.effect.value);
+  if(marker&&(draftRows.length!==1||!matchesMarker(draftRows[0],marker))){
+    el('saveStatus').textContent='请核对攻击阶段开始时可选的假摩卡 '+marker.x+'，可点重新解析恢复。';return;
+  }
+  const keep=!editingEvent()&&keepCx(catalog.elements.effect.value);
+  if(keep&&!draftRows.some(a=>a.kind===keep.kind&&a.timing===keep.timing&&a.x===keep.x)){
+    el('saveStatus').textContent='原文包含登场排潮反洗 '+keep.x+'，请先重新解析或补齐事件。';return;
+  }
+  if ((pending || originalCard?.configured || info.textContent.startsWith('待确认')) && !catalog.elements.configured.checked) {
+    el('saveStatus').textContent='请核对效果并勾选确认，未写入卡库。';
+    return;
+  }
+  revision++;
+  el('parseEffect').disabled=false;
+  const form = new FormData(event.target);
+  const input = Object.fromEntries(form);
+  try {
+    const saved=await api('/api/cards', {...input,traits:input.traits.split(/[、,，;；]/).map(s=>s.trim()).filter(Boolean),type:originalCard?.type||'角色卡', soul:Number(input.soul),
+      level:input.level===''?null:Number(input.level),power:input.power===''?null:Number(input.power),configured:form.has('configured'),
+      main:JSON.parse(el('mainProgram').value||'[]'),events:draftRows});
+    const refreshed = await api('/api/cards?q=' + encodeURIComponent(saved.code));
+    const card = refreshed.find(item => item.code.toLowerCase() === saved.code.toLowerCase());
+    if (card) {
+      selected.forEach((item, i) => {
+        if (item.code.toLowerCase() === card.code.toLowerCase()) {
+          item.enabled=[];
+          item.strategies={};
+          Object.assign(item,initialCard(card));
+        }
+      });
+      originalCard=card;
+      catalog.elements.code.value=card.code;
+      el('discardDraft').hidden=false;
+      el('acceptDraft').hidden=true;
+      info.textContent='已保存当前配置。';
+      reset();
+      renderCards();
+    }
+    el('status').textContent = '已保存卡牌资料。';
+    if (pending && card) {
+      pending=false;
+      el('entry').open=false;
+      if(card.configured) {add(card);return;}
+    }
+    el('search').querySelector('input').value = saved.code;
+    el('search').requestSubmit();
+  } catch (err) {el('saveStatus').textContent = err.message;}
+};
+el('state').oninput = reset;
+function showDeck(deck){
+  const box=el('deckSummary');
+  box.replaceChildren();
+  ownDeck=deck;
+  deckAmounts=[];showClimaxNames();
+  el('knownCodes').value='';
+  for(const id of ['ownLevel','ownClock','ownHand','ownStock','ownCx'])el(id).value='';
+  el('extraFront').value=el('backRoles').value=el('namedZones').value=el('cxResolved').textContent='';el('knownFront').checked=false;
+  for(const c of el('zoneChecks').querySelectorAll('input'))c.checked=false;
+  if(!deck){
+    remaining=[];
+    el('triggerMode').value='fixed';
+    el('triggerPanel').oninput();
+    renderCards();
+    return;
+  }
+  const apply=()=>{
+    el('triggerMode').value='random';
+    remaining=deck.items.map(c=>c.n);
+    syncRemaining();
+  };
+  apply();
+  box.append(make('strong',deck.deckName+' · '+deck.total+' 张 · 角色 '+deck.characters+' · 事件 '+deck.events+' · 高潮 CX '+deck.cx));
+  box.append(make('p','整副卡组 · 无魂 / 单魂 / 双魂 '+deck.counts.join(' / ')+'。默认按整副卡组的比例计算触发。'));
+  const details=make('details');
+  details.append(make('summary','查看卡组与调整剩余张数 · '+deck.items.length+' 种卡号'),
+    make('p','需要更精确时，可选填实际剩余张数。只影响本次计算。'));
+  for(const [i,c] of deck.items.entries()){
+    const row=make('div',undefined,'line');
+    const amount=make('input'),label=make('label','剩余');
+    Object.assign(amount,{type:'number',min:0,max:c.n,value:c.n});
+    amount.style.width='70px';amount.setAttribute('aria-label',c.id+' 剩余张数');
+    amount.oninput=()=>{
+      const n=amount.valueAsNumber;
+      if(!Number.isInteger(n)||n<0||n>c.n){amount.value=remaining[i];return;}
+      remaining[i]=n;syncRemaining();
+    };
+    deckAmounts.push(amount);label.append(amount);row.append(label);
+    row.append(make('small',c.n+' × '+c.type+' · 触发 +'+c.triggers+' · '+c.id),
+      button(c.name,()=>viewCard({...c,code:c.id})));
+    if(c.type==='角色卡'||c.type==='事件卡') row.append(button(c.type==='事件卡'?'查找事件卡':'查找攻击卡',()=>{
+      query.value=c.type==='事件卡'?c.code:c.baseCode;
+      lookup(false);
+      query.scrollIntoView({block:'center'});
+    }));
+    details.append(row);
+  }
+  box.append(details,button('恢复整副张数',apply));
+}
+let deckRevision=0;
+function showDeckList(rows){
+  const picker=el('deckPicker');
+  picker.replaceChildren(new Option('未使用卡组',''));
+  for(const d of rows)picker.add(new Option(d.name+' · '+d.total+' 张',d.id));
+  picker.value=rows.find(d=>d.active)?.id??'';
+  el('renameDeck').disabled=el('deleteDeck').disabled=!picker.value;
+}
+async function refreshDeckList(){
+  showDeckList(await api('/api/decks'));
+}
+async function deckAction(work){
+  deckRevision++;
+  const picker=el('deckPicker');
+  picker.disabled=el('deckFile').disabled=el('renameDeck').disabled=el('deleteDeck').disabled=true;
+  try{await work();}
+  catch(err){el('deckMessage').textContent=err.message;}
+  finally{
+    try{await refreshDeckList();}
+    catch(err){el('deckMessage').textContent=err.message;}
+    picker.disabled=el('deckFile').disabled=false;
+    el('renameDeck').disabled=el('deleteDeck').disabled=!picker.value;
+  }
+}
+el('deckPicker').onchange=()=>{
+  const value=el('deckPicker').value;
+  deckAction(async()=>{
+    showDeck(await api('/api/deck',value?{select:Number(value)}:{clear:true}));
+    el('deckMessage').textContent=value?'已切换卡组。':'已取消使用卡组。';
+  });
+};
+el('renameDeck').onclick=()=>{
+  if(!ownDeck)return;
+  const name=prompt('请输入卡组名称',ownDeck.deckName)?.trim();
+  if(!name||name===ownDeck.deckName)return;
+  deckAction(async()=>{
+    await api('/api/deck',{rename:ownDeck.deckId,name});
+    ownDeck.deckName=name;
+    el('deckSummary').querySelector('strong').textContent=name+' · '+ownDeck.total+' 张 · 角色 '+ownDeck.characters+' · 事件 '+ownDeck.events+' · 高潮 CX '+ownDeck.cx;
+    el('deckMessage').textContent='已重命名。';
+  });
+};
+el('deleteDeck').onclick=()=>{
+  if(!ownDeck||!confirm('删除卡组「'+ownDeck.deckName+'」？'))return;
+  deckAction(async()=>{
+    await api('/api/deck',{delete:ownDeck.deckId});
+    showDeck(null);
+    el('deckMessage').textContent='已删除卡组。';
+  });
+};
+el('deckFile').onchange=async e=>{
+  const file=e.target.files[0];
+  if(!file)return;
+  e.target.value='';
+  const name=el('deckName').value.trim()||file.name.replace(/\.txt$/i,'');
+  await deckAction(async()=>{
+    if(file.size>24000)throw Error('文件过大，请选择卡号文本文件。');
+    el('deckMessage').textContent='正在核对卡号…';
+    const deck=await api('/api/deck',{name,text:await file.text()});
+    showDeck(deck);
+    el('deckName').value='';
+    el('deckMessage').textContent='已导入 '+name;
+  });
+};
+Promise.all([api('/api/decks'),api('/api/deck')]).then(([rows,d])=>{
+  if(!deckRevision){showDeckList(rows);if(d)showDeck(d);}
+}).catch(err=>el('deckMessage').textContent=err.message);
+function triggerSettings(){
+  const mode=el('triggerMode').value;
+  if(mode==='fixed')return null;
+  const counts=[0,1,2].map(i=>el('t'+i).valueAsNumber);
+  const raw=el('known').value.trim();
+  const knownCodes=mode==='known'?el('knownCodes').value.split(/[,，、\s]+/).map(s=>s.trim()).filter(Boolean):[];
+  return {counts,remaining,deckId:ownDeck?.deckId,knownCodes,known:mode==='known'&&!knownCodes.length?(raw?raw.split(/[,，、\s]+/).map(x=>/^[012]$/.test(x)?Number(x):-1):[-1]):[]};
+}
+el('triggerPanel').oninput=e=>{
+  const t=triggerSettings();
+  el('triggerFields').hidden=!t;
+  el('knownFields').hidden=el('triggerMode').value!=='known';
+  if(t){
+    const n=t.counts.reduce((a,b)=>a+b,0);
+    el('triggerPreview').textContent=n>0?'初始牌库 '+n+' 张 · '+(t.knownCodes.length?'已知牌顶 '+t.knownCodes.join(' → '):t.known.length?'已知牌顶 '+t.known.join(' → '):t.counts.map((v,i)=>'+'+i+' 魂 '+pct(v/n)).join(' · ')):'请检查各类张数';
+  }
+  if(e?.target===el('triggerMode'))renderCards();
+  reset();
+};
+el('calculate').onclick = () => calculate(history);
+function eventRequest(a){
+  const action=({kind,x,repeat,when,timing,selection,actions})=>({kind,x,repeat,when,selection,actions,grouped:!!timing,mainPhase:timing==='使用时'});
+  const base=action(a);
+  if(a.chosen==='auto'||a.enabled==='auto'){
+    const options=(a.variants||[a]).map(action);
+    if(!a.variants||a.optional)options.unshift(null);
+    return {...base,options,source:a.source};
+  }
+  return {...base,repeat:a.enabled===false?0:base.repeat};
+}
+async function calculate(nextHistory) {
+  cancelSolve();
+  if(actions.some(a=>a.variants&&!a.optional&&!a.condition&&a.chosen==null)||
+     ((!actions.length||el('scope').value!=='only')&&selected.some(missingChoice))){
+    el('results').replaceChildren(make('p','请先在互斥效果下拉框中选择要执行的一项。'));return;
+  }
+  const job=new AbortController();
+  activeSolve=job;
+  const submittedRevision=planRevision;
+  const request = Object.fromEntries([...el('state').querySelectorAll('input[name]')].map(input =>
+    [input.name, input.value === '' ? null : Number(input.value)]));
+  const participating=actions.length&&el('scope').value==='only'?[]:selected;
+  request.opponents=opponentState();
+  request.ownBattle=ownBattleState();
+  request.hands={self:handInput('self'),opponent:handInput('opponent')};
+  request.cards=participating.map(card=>{
+    const rule=markerMocha(card.effect);
+    const marker=rule?getEffects(card).findIndex(a=>matchesMarker(a,rule)):-1;
+    const odds={};
+    getEffects(card).forEach((a,i)=>{
+      if(a.gate==='公开牌顶'&&exactReveal(card,i))return;
+      if(['公开牌顶','正面倒置','条件确认'].includes(a.gate))odds[i]=manualOdds(card,i);
+    });
+    return {code:card.code,entrySource:card.waiting?undefined:card.entrySelection?.replace(/^pending:/,'')||undefined,
+      pendingEntry:!card.waiting&&!!card.entrySelection?.startsWith('pending:'),markers:registeredMarkers(card),answers:card.mainAnswers,markerPayment:card.markerPayment??'auto',soul:card.attack===''?null:Number(card.attack),odds,waiting:card.waiting,fromWaiting:card.fromWaiting,
+      lane:opponentEnabled()&&!card.waiting?card.lane:undefined,power:card.combatPower===''?null:Number(card.combatPower),attackMode:card.attackMode,
+      enabled:card.enabled,auto:card.auto,marker:marker<0?undefined:marker,strategies:card.strategies};
+  });
+  const legacy=participating.flatMap((c,i)=>{
+    const d=legacySetup(c);
+    if(!d||c.legacyMode==='off')return [];
+    return [{source:'#'+(i+1),kind:d.kind,x:1,repeat:1,when:'始终',enabled:c.legacyMode==='auto'?'auto':true}];
+  });
+  request.events=[...legacy,...actions].map(eventRequest);
+  request.levels=[...el('levels').querySelectorAll('input')].map(v=>v.valueAsNumber);
+  request.history=nextHistory.map(({kind,value,index})=>({kind,value,index}));
+  if(nextHistory.length)request.setupId=nextHistory[0].setupId;
+  request.triggers=triggerSettings();
+  request.memory=el('memoryFields').hidden?0:el('memory').valueAsNumber;
+  el('status').textContent = '正在计算…';
+  try {
+    let response=await api('/api/solve',{...request,preview:true},job.signal);
+    if(job.signal.aborted||submittedRevision!==planRevision)return;
+    lastPlan=response;
+    const moved=history.length!==nextHistory.length;
+    history = nextHistory;
+    renderResult(response);
+    if(moved){
+      const top=el('results').getBoundingClientRect().top;
+      if(top<0||top>innerHeight*0.5)el('results').scrollIntoView({block:'start'});
+    }
+    if(response.refine){
+      el('status').textContent='后台正在细算，可先记录结算结果或修改战局。';
+      response=await api('/api/solve',request,job.signal);
+      if(job.signal.aborted||submittedRevision!==planRevision)return;
+      lastPlan=response;
+      renderResult(response);
+    }
+    el('status').textContent = '';
+  } catch (err) {
+    if(job.signal.aborted||submittedRevision!==planRevision)return;
+    el('status').textContent = err.message;
+    if(!nextHistory.length&&!lastPlan?.refine)el('results').replaceChildren(make('p',err.message));
+  }
+  finally {if(activeSolve===job)activeSolve=undefined;}
+}
+function compareOptions(options,chosen,setup=false){
+  const box=make('div',undefined,'decision');
+  const sorted=[...options].sort((a,b)=>b.probability-a.probability);
+  const best=options.find(o=>(o.id??o.variant)===chosen);
+  const rival=sorted.find(o=>o!==best);
+  const diff=Math.max(0,best.probability-rival.probability);
+  box.append(make('strong',(setup?'前置效果建议 · ':'本次攻击建议 · ')+best.label));
+  const list=make(options.length>4?'details':'div');
+  if(options.length>4)list.append(make('summary','比较 '+options.length+' 种方案'));
+  for(const o of sorted){
+    const line=make('div',undefined,'comparison'+(o===best?' best':''));
+    line.append(make('span',o.label+(o.first!=null?' → 先攻 #'+(o.first+1):'')),make('span',chance(o)));
+    list.append(line);
+  }
+  if(sorted.some(o=>o.upper>o.probability)){box.append(list,make('small','区间为当前可保证的斩杀率下限和可能达到的上限。'));return box;}
+  box.append(list,make('small',diff<1e-12?'最高斩杀率相同，优先少发动可选效果。':
+    '比'+(options.length===2?'另一方案':'次优方案')+'高 '+(diff*100).toFixed(diff<0.0001?6:2)+' 个百分点。'));
+  return box;
+}
+function advance(response,index,kind,value){
+  return calculate([...history,{index,kind,value,setupId:response.setupId}]);
+}
+function liveStage(response){
+  const s=response.stage,box=make('div',undefined,'liveStage');
+  const decision=!!s.chooser||['choice','standby'].includes(s.kind);
+  const head=make('div',undefined,'line');
+  head.append(make('strong','#'+(s.index+1)+' · '+s.phase,'phase'),make('span','当前斩杀率 '+chance(s),'score'));
+  box.append(head,make('small',selected[s.index].name));
+  if(s.greatPerformanceAttack)box.append(make('p','大活跃 · 本次强制正面攻击对手中路'));
+  if(s.pending?.length)box.append(make('p','已登记 · '+s.pending.join('、')));
+  box.append(make('h3',decision?(s.chooser==='opponent'?'对手最不利选择 · ':'建议')+s.chosen.label:s.kind==='trigger'?'记录实际触发魂':s.label));
+  if(decision)box.append(make('small',s.label+' · 请选择实际执行的选项。'));
+  else box.append(make('small','请选择实际结果。下方斩杀率已计入后续选择和剩余攻击。'));
+  const buttons=make('div',undefined,'choices');
+  for(const o of s.options){
+    const best=decision&&o.value===s.chosen.value;
+    const b=button('',()=>advance(response,s.index,s.kind,o.value));
+    b.dataset.value=o.value;
+    b.className=best?'primary':o.alternative?'unknown':'';
+    b.append(make('strong',o.label),make('small',(decision||o.alternative?'':'发生 '+pct(o.likelihood)+' · ')+'后续斩杀 '+chance(o)));
+    buttons.append(b);
+  }
+  box.append(buttons);
+  if(s.options.some(o=>o.alternative))box.append(make('small',s.kind==='check'?'与估计不符时仍可记录实际结果。':'记不清时可选「未知」，后续按所有相符战局的概率计算。'));
+  if(response.pool?.filters?.length&&(s.kind==='action'||response.pool.filters.length>1&&['check','trigger'].includes(s.kind))){
+    response.pool.filters.forEach((key,i)=>{
+      const rule=JSON.parse(key);
+      if(!Array.isArray(rule)){box.append(make('p','条件 '+(i+1)+' · '+filterText(rule)));return;}
+      const [traits,names]=rule;
+      box.append(make('p','条件 '+(i+1)+' · '+[...traits.map(t=>'《'+t+'》角色'),...names.map(n=>'「'+n+'」')].join(' 或 ')));
+    });
+  }
+  return box;
+}
+function renderResult(response) {
+  const section = el('results');
+  section.replaceChildren();
+  if(response.rideLog?.length){
+    const ledger=make('details');
+    ledger.open=!history.length;
+    ledger.append(make('summary','攻击前动作记录 · '+response.rideLog.length+' 张'));
+    response.rideLog.forEach((s,i)=>ledger.append(make('small',(i+1)+' · '+s)));
+    section.append(ledger);
+  }
+  if(response.stage)section.append(liveStage(response));
+  else if(response.ranking.length){
+    const total=response.overall??response.ranking[0].probability;
+    section.append(make('h3',(history.length?'剩余斩杀率 ':'方案斩杀率 ')+chance({probability:total,upper:response.upper})));
+    if(!response.pool)section.append(make('small','固定魂值模式会跳过触发判定。需要逐次记录触发时，在下方切换为随机触发或已知牌顶。'));
+  }
+  if(response.exact===false){
+    const status=response.certified?'首攻已确定，概率仍在区间内。':response.stage?'当前步骤的后续斩杀率尚有区间。':'候选区间仍有重叠，首攻建议暂定。';
+    section.append(make('p',status+(response.refine?' 正在后台继续计算。':' 已达计算预算，可记录结果或点击计算推荐继续细算。')));
+  }
+  if(response.fixedContinuation){
+    section.append(make('p','分支较多，本次只比较起手。每个候选先出后，其余攻击按编号顺序结算。记录结果后将重新推荐。'));
+  }
+  if(response.comparisons.length)section.append(compareOptions(response.comparisons,response.setupId,true));
+  else if(response.setupLabel)section.append(make('p',(history.length?'已按前置方案结算 · ':'前置方案 · ')+response.setupLabel));
+  if(response.attackCount!==undefined)el('attackTotal').textContent='已宣言 '+response.attackCount+' · 可攻击 '+response.readyCount;
+  else if(response.setupEnabled.length)el('attackTotal').textContent=response.slots.length+' 次攻击';
+  if(response.opponents)section.append(make('small',response.opponents.map((r,i)=>laneNames[i]+' '+(r?(r.name||'角色')+' · '+(r.reversed?'倒置':'未倒置')+
+    (r.battleAutoDamageImmune?' · 封烧有效':'')+(i===1&&r.greatPerformance?(r.reversed?' · 大活跃解除':' · 大活跃生效'):''):'空位')).join(' / ')));
+  if([...actions.flatMap(a=>a.variants||[a]),...selected.flatMap(getEffects),...selected.map(legacySetup).filter(Boolean)].some(a=>['洗费','摇匀'].includes(a.kind))&&!el('stock').valueAsNumber)
+    section.append(make('p','对手库存为 0，洗费或摇匀不会移入新库存。请核对库存张数和库存 CX。'));
+  if(response.steps){
+
+    section.append(make('h3','事件斩杀率 '+pct(response.eventLethal)+(response.overall!=null?(response.fixedContinuation?' · 含后续顺序攻击 ':' · 含后续最优攻击 ')+chance({probability:response.overall,upper:response.upper}):'')));
+    const detail=make('details');
+    detail.open=true;
+    detail.append(make('summary','各步累计斩杀率及平均剩余张数'));
+    response.steps.forEach((s,i)=>detail.append(make('p',(i+1)+'. '+s.kind+' · '+pct(s.lethal)+' · 牌库 '+s.deck.toFixed(2)+'（CX '+s.cx.toFixed(2)+'） · 库存 CX '+s.stockCx.toFixed(2)+' · 已知非潮顶 '+s.top.toFixed(2))));
+    section.append(detail);
+    if(!response.sequenceOnly)section.append(make('p','下方推荐和战局以事件结束后对手仍存活为条件。'));
+  }
+  if(response.pool){
+    const counts=response.pool.counts;
+    section.append(make('p','我方剩余 '+counts.reduce((a,b)=>a+b,0)+' 张 · 无魂 / 单魂 / 双魂 '+counts.join(' / ')));
+    if(response.ranking.length)section.append(make('strong','下一次触发 · '+response.triggers.map(t=>'+'+t.bonus+' 魂 '+pct(t.weight)).join(' · ')));
+  }
+  if (history.length) {
+    const log=make('details',undefined,'phaseLog'),rows=make('ol');
+    history.forEach((item,i)=>rows.append(make('li','#'+(item.index+1)+' · '+response.log[i])));
+    log.append(make('summary','已记录 '+history.length+' 步 · 最近一步 #'+(history.at(-1).index+1)+' '+response.log.at(-1)),rows);
+    section.append(log,button('撤销上一步',()=>calculate(history.slice(0,-1))));
+  }
+  if (!response.lethal && response.belief.length<=500) {
+    const states = make('details');
+    const describe = s => '等级 '+Math.floor(s.clock/7)+' · 时计 '+s.clock%7+'（CX '+(s.clockCards.split('1').length-1)+'） · 牌库 '+s.deck+'（CX '+s.cx+'） · 控室 '+s.room+'（CX '+s.roomCx+'）'+(s.stock!=null?' · 库存 '+s.stock+'（CX '+s.stockCx+'）'+(s.knownTop?' · 从顶起 '+[...s.knownTop].map(n=>n==='1'?'潮':'非潮').join(' → '):' · 已知非潮顶 '+s.top):'');
+    states.append(make('summary', response.belief.length === 1 ? describe(response.belief[0].state) : (response.sequenceOnly?'事件后战局（含斩杀分支） · ':'当前战局 · ')+response.belief.length+' 种可能，展开查看概率'));
+    for (const b of response.belief.sort((a,b)=>b.probability-a.probability)) states.append(make('p',pct(b.probability)+' · '+describe(b.state)));
+    section.append(states);
+  }
+  if(response.stage)return;
+  if (response.lethal || !response.ranking.length) {
+    section.append(make('p', response.lethal ? '已斩杀。' : response.sequenceOnly?'事件序列计算完毕。':'攻击方案已结算完毕。'));
+    return;
+  }
+  response.ranking.forEach((row,i)=>{
+    const card=selected[row.index];
+    const block=make('div',undefined,'rank');
+    const title=make('div',undefined,'line');
+    const start=button('宣言攻击',()=>advance(response,row.index,'start',''));
+    if(!i)start.className='primary';
+    start.setAttribute('aria-label',attackName(row.index)+' 宣言攻击');
+    title.append(make('strong',(i===0?(response.exact===false&&!response.certified?'暂列第一 ':'建议先用 '):'')+attackName(row.index)),make('span',chance(row),'score',),start);
+    block.append(title,make('small',card.code+' · '+row.preview));
+    if(row.alternatives)block.append(compareOptions(row.alternatives,row.variant));
+    section.append(block);
+  });
+}
+</script>
+</html>
