@@ -93,18 +93,18 @@
 <header><h1>Clac</h1><small>v0.29.0 · 本地卡库</small><p>黑白双翼斩杀计算器</p></header><div class="line"><small id="offlineState">正在加载离线卡库…</small>
 <button id="backupPwa">导出备份</button><button id="restorePwa">恢复备份</button>
 <input hidden type="file" id="filePwa" accept=".json"></div>
-<small>卡组和效果仅保存在此浏览器。清理数据或换机前请导出备份。模型服务仅电脑版可用。</small>
+<small>卡组和效果仅保存在此浏览器。清理数据或换机前请导出备份。联网后可在模型设置中启用 DeepSeek。</small>
 
-<details class="panel" id="settings" hidden><summary>模型设置 · <span id="modelState">读取中</span></summary>
+<details class="panel" id="settings"><summary>模型设置 · <span id="modelState">读取中</span></summary>
 <form id="modelForm" autocomplete="off">
 <div class="fields" style="grid-template-columns:repeat(auto-fit,minmax(195px,1fr))">
-<label>服务<select id="provider"><option>DeepSeek</option><option>OpenAI</option><option>自定义兼容接口</option></select></label>
-<label>Base URL<input id="base" type="url" required value="https://api.deepseek.com"></label>
+<label>服务<select id="provider" disabled><option>DeepSeek</option></select></label>
+<label>Base URL<input id="base" readonly type="url" required value="https://api.deepseek.com"></label>
 <label>模型名<input id="model" required value="deepseek-flash"></label>
 <label>API Key<input id="secret" type="password" autocomplete="off" required></label>
 </div>
-<label class="check"><input id="rememberKey" type="checkbox" checked>用当前 Windows 账户加密保存 API Key，重启后自动启用</label>
-<p>取消勾选再启用会删除本机保存的密钥。选中待配置卡后自动发送卡号、卡名、魂值与效果原文，可能产生 API 费用。请核对服务地址。</p>
+<input type="checkbox" hidden disabled id="rememberKey">
+<p>密钥仅保存在当前页面内存中，刷新后需重新输入。只在可信页面启用。选中待配置卡后自动发送卡号、卡名、魂值与效果原文，可能产生 API 费用。本地规则优先。联网请求只发往 DeepSeek 官方接口。</p>
 <button class="primary">启用自动解析</button> <button type="button" id="testModel">测试连接</button> <button type="button" id="forget">清除密钥</button>
 <span role="status" id="modelMessage"></span></form></details>
 <div class="grid">

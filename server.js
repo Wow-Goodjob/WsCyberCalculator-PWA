@@ -8,6 +8,7 @@ import { cardId, sameName, createIdentities, useIdentities, referenceList, mapRe
 import { printedLinks, climaxIcons, printedCards, searchOnline, cachedHandCard, cachedFamily, cachedStats } from './online.js';
 import { cardVersions } from './card-versions.js';
 import { openDecks } from './decks.js';
+import { updateSettings, forgetSettings, status, draft, stockEvent, testConnection } from './llm.js';
 import { cardEvents, stagedOnly, isStandbyStand } from './events.js';
 import { fixedDamageEvents, migrateDamage, migrateStand, migrateRequirements } from './migration.js';
 import { withFaces } from './reveal.js';
@@ -19,21 +20,6 @@ import { checkPrintedChoices, peekHint, recognize } from './recognition.js';
 import { selectionFor } from './selection.js';
 import { solve } from './engine.js';
 import { battleDamageShield, greatPerformanceSource, zoneNames } from './battle.js';
-export function stockEvent(effect) {
-    const line = effect.normalize('NFKC').replace(/\s/g, '').replaceAll('控室', '休息室');
-    const match = line.match(/^(?:(?:将对手的|对手将自己的)(?:费用|库存)全部|对手全部的(?:费用|库存))(放置到休息室|返回卡组,卡组洗切),(?:对手)?从自己的卡组顶将相同张数的卡放置到库存区[。.]?$/);
-    if (!match) return null;
-    const kind = match[1] === '放置到休息室' ? '洗费' : '摇匀';
-    return {
-        kind,
-        timing: '使用时',
-        when: '始终',
-        x: 1,
-        repeat: 1,
-        optional: false,
-        condition: ''
-    };
-}
 import { db, start } from "./storage.js";
 const deckPath = "";
 db.exec("CREATE TABLE IF NOT EXISTS cards (\n  code TEXT PRIMARY KEY COLLATE NOCASE,\n  name TEXT NOT NULL,\n  type TEXT NOT NULL DEFAULT '角色卡' CHECK(type IN ('角色卡','事件卡')),\n  aliases TEXT NOT NULL DEFAULT '',\n  soul INTEGER NOT NULL CHECK (soul BETWEEN 0 AND 6),\n  level INTEGER CHECK(level>=0),\n  power INTEGER CHECK(power>=0),\n  effect TEXT NOT NULL DEFAULT '',\n  source TEXT NOT NULL DEFAULT '',\n  icons TEXT NOT NULL DEFAULT '',\n  events TEXT NOT NULL DEFAULT '[]' CHECK(json_valid(events)),\n  configured INTEGER NOT NULL CHECK (configured IN (0, 1))\n) STRICT;\nCREATE TABLE IF NOT EXISTS card_versions (\n  code TEXT PRIMARY KEY COLLATE NOCASE,\n  card_code TEXT NOT NULL REFERENCES cards(code) ON UPDATE CASCADE ON DELETE CASCADE\n) STRICT;\nCREATE INDEX IF NOT EXISTS card_versions_card ON card_versions(card_code);\n");
@@ -260,17 +246,24 @@ async function route(path, inputData) {
                 return describeRef(name);
             }));
         }
-        if (url.pathname.startsWith('/api/llm/')) {
-            if (req.method === 'GET') return {
-                ready: false,
-                canRemember: false,
-                warning: '离线版不支持模型服务'
-            };
-            throw Error('请在电脑版使用模型服务');
-        }
-        if (url.pathname === '/api/abilities') {
+        if (url.pathname.startsWith('/api/llm/') || url.pathname === '/api/abilities') {
+            if (req.method === 'GET' && url.pathname === '/api/llm/settings') return send(status());
+            if (req.method !== 'POST' || !req.headers['content-type']?.startsWith('application/json')) return send({
+                error: '请求类型错误'
+            }, 400);
             const input = await body(req);
-            {
+            if (url.pathname === '/api/llm/test') return send(await testConnection());
+            if (url.pathname === '/api/llm/settings') {
+                if (input.clear === true) forgetSettings();
+                else updateSettings({
+                    base: field(input.base, 500, true),
+                    model: field(input.model, 160, true),
+                    key: field(input.key, 2048, true),
+                    remember: input.remember === true
+                });
+                return send(status());
+            }
+            if (url.pathname === '/api/abilities') {
                 if (input.events?.some?.((e)=>e.actions)) for (const e of input.events)validateProgram(e.actions);
                 if (input.template !== undefined) {
                     if (!operations.includes(input.template)) throw Error('未知区域模板。');
@@ -282,6 +275,24 @@ async function route(path, inputData) {
                 return send({
                     abilities: rows.map(storedAbility),
                     events: rows,
+                    cardRefs: referenceList(rows)
+                });
+            }
+            if (url.pathname === '/api/llm/draft') {
+                const result = await draft({
+                    type: input.type === '事件卡' ? '事件卡' : '角色卡',
+                    code: field(input.code, 60, true),
+                    name: field(input.name, 160, true),
+                    effect: field(input.effect, 3000, true),
+                    soul: integer(input.soul, 0, 6, '基础魂值')
+                });
+                const rows = cardEvents(result.events, input.type);
+                return send({
+                    ...result,
+                    main: checkMain('main' in result ? result.main : recognizeMain(input.effect)),
+                    markerRules: markerRules(input.effect),
+                    events: rows,
+                    abilities: rows.map(storedAbility),
                     cardRefs: referenceList(rows)
                 });
             }

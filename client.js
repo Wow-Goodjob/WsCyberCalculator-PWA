@@ -1,6 +1,6 @@
 const state=document.querySelector('#offlineState')
 let cacheError=false,loaded=false,cached=false,serial=0,fatal
-const pending=new Map()
+const pending=new Map(),queue=[]
 function render(){
  state.textContent=fatal||(!loaded?'正在加载离线卡库…':cacheError?'缓存失败，请联网刷新':cached?'离线可用 · 数据保存在本机':'卡库就绪 · 正在缓存…')
 }
@@ -15,7 +15,7 @@ if('serviceWorker' in navigator){
   reg.addEventListener('updatefound',()=>reg.installing?.addEventListener('statechange',update))
  }).catch(()=>{cacheError=true;render()})
 }else fatal='请使用 HTTPS 或 localhost'
-const worker=new Worker(new URL('./boot.js',import.meta.url),{type:'module'})
+const worker=new Worker(new URL('./server.js',import.meta.url),{type:'module'})
 worker.onerror=e=>{
  fatal=e.message||'卡库初始化失败，请刷新重试'
  render()
@@ -24,7 +24,7 @@ worker.onerror=e=>{
 }
 worker.onmessage=({data})=>{
  if(data.fatal){worker.onerror({message:data.fatal});return}
- if(data.ready){loaded=true;render();return}
+ if(data.ready){loaded=true;render();for(const msg of queue.splice(0))if(pending.has(msg.id))worker.postMessage(msg);return}
  const p=pending.get(data.id)
  if(!p)return
  pending.delete(data.id)
@@ -39,7 +39,7 @@ export function api(path,input,signal){
   if(signal?.aborted)return abort()
   signal?.addEventListener('abort',abort,{once:true})
   pending.set(id,{resolve,reject})
-  worker.postMessage({id,path,input:input===undefined?undefined:JSON.parse(JSON.stringify(input))})
+  const msg={id,path,input:input===undefined?undefined:JSON.parse(JSON.stringify(input))};if(loaded)worker.postMessage(msg);else queue.push(msg)
  })
 }
 document.querySelector('#backupPwa').onclick=async()=>{
@@ -60,5 +60,7 @@ file.onchange=async()=>{
   location.reload()
  }catch(e){alert(e.message)}
 }
+
+
 
 
