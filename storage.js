@@ -1,6 +1,6 @@
 import init from './sql-wasm.js'
 const SQL=await init({locateFile:f=>new URL(f,import.meta.url).href})
-const connection=await new Promise((ok,no)=>{
+export const connection=await new Promise((ok,no)=>{
  const r=indexedDB.open('clac:'+new URL('.',import.meta.url).pathname,1)
  r.onupgradeneeded=()=>r.result.createObjectStore('data')
  r.onsuccess=()=>ok(r.result)

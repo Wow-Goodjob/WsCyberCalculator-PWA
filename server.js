@@ -254,8 +254,8 @@ async function route(path, inputData) {
             const input = await body(req);
             if (url.pathname === '/api/llm/test') return send(await testConnection());
             if (url.pathname === '/api/llm/settings') {
-                if (input.clear === true) forgetSettings();
-                else updateSettings({
+                if (input.clear === true) await forgetSettings();
+                else await updateSettings({
                     base: field(input.base, 500, true),
                     model: field(input.model, 160, true),
                     key: field(input.key, 2048, true),

@@ -1,25 +1,86 @@
+import { connection } from './storage.js';
 let active;
-export function updateSettings({ base, model, key }) {
+let saved = false, warning = '';
+function record(mode, value) {
+    return new Promise((resolve, reject)=>{
+        const tx = connection.transaction('data', mode === 'read' ? 'readonly' : 'readwrite');
+        const store = tx.objectStore('data');
+        const id = 'deepseek-v1';
+        const req = mode === 'read' ? store.get(id) : mode === 'delete' ? store.delete(id) : store.put(value, id);
+        tx.oncomplete = ()=>resolve(req.result);
+        tx.onabort = ()=>reject(Error('无法访问本机密钥存储，请检查浏览器权限。'));
+    });
+}
+function validate({ base, model, key }) {
     if (base !== 'https://api.deepseek.com' || !/^deepseek-[\w.-]+$/.test(model) || !/^\S+$/.test(key)) throw Error('请核对 DeepSeek 模型名和 API Key。');
-    active = {
+    return {
         base,
         model,
         key
     };
 }
-export function forgetSettings() {
+try {
+    const item = await record('read');
+    if (item) {
+        const bytes = await crypto.subtle.decrypt({
+            name: 'AES-GCM',
+            iv: item.iv
+        }, item.wrap, item.bytes);
+        active = validate(JSON.parse(new TextDecoder().decode(bytes)));
+        saved = true;
+    }
+} catch  {
+    warning = '无法读取本机密钥，请清除密钥后重新设置。';
+}
+export async function updateSettings(input) {
+    const next = validate(input);
+    if (input.remember) {
+        try {
+            const wrap = await crypto.subtle.generateKey({
+                name: 'AES-GCM',
+                length: 256
+            }, false, [
+                'encrypt',
+                'decrypt'
+            ]);
+            const iv = crypto.getRandomValues(new Uint8Array(12));
+            const bytes = await crypto.subtle.encrypt({
+                name: 'AES-GCM',
+                iv
+            }, wrap, new TextEncoder().encode(JSON.stringify(next)));
+            await record('save', {
+                wrap,
+                iv,
+                bytes
+            });
+        } catch  {
+            throw Error('无法在本机保存密钥，请取消勾选后仅本次启用。');
+        }
+    } else await record('delete');
+    active = next;
+    saved = input.remember;
+    warning = '';
+}
+export async function forgetSettings() {
+    await record('delete');
     active = undefined;
+    saved = false;
+    warning = '';
 }
 export function status() {
+    const common = {
+        canRemember: !!crypto.subtle,
+        warning
+    };
     return active ? {
+        ...common,
         ready: true,
-        source: 'session',
+        source: saved ? 'saved' : 'session',
         base: active.base,
-        model: active.model,
-        canRemember: false
+        model: active.model
     } : {
-        ready: false,
-        canRemember: false
+        ...common,
+        ready: false
     };
 }
 function connectionError(e) {
